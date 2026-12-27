@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Bracket</title>
+<meta name="claude:search" content="A dark, clean tournament bracket for songs, played by a group of friends on a call. Players submit songs for a weekly theme, the bracket is drawn so nobody meets their own songs early, and everyone votes on each matchup. Includes byes, seeding swaps, coin flips, tiebreaker voters and player stats. Clickable prototype with sample songs.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1b1c20;--panel:#25262c;--up:#30323a;--line:#3d3f49;--ink:#f3f3f5;--dim:#a9acb8;--gold:#f5c451;--bad:#ff8a80}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,5vw,42px);line-height:1.08;font-weight:800;text-wrap:balance}h2{font-size:21px;line-height:1.2}h3{font-size:17px}
+button,input,select{font:inherit;color:inherit}
+button,.btn{min-height:44px;border:0;border-radius:10px;background:var(--up);padding:8px 16px;font-weight:600;cursor:pointer;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover,.btn:hover{background:#3b3d47}.pri{background:var(--ink);color:#1b1c20}.pri:hover{background:#d9dae0}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input:not([type=checkbox]),select{min-height:44px;width:100%;background:#141519;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+label.f{display:grid;gap:6px;font-weight:600}
+.dim{color:var(--dim)}.sm{font-size:14px}.bad{color:var(--bad)}.gold{color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{justify-content:space-between}.st{display:grid;gap:14px}
+.wrap{max-width:1240px;margin:auto;padding:0 16px}
+main.wrap{padding-block:26px 70px;display:grid;gap:30px}
+.panel{background:var(--panel);border-radius:14px;padding:18px}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600}
+.chip::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#141519}header .wrap{display:flex;align-items:center;gap:8px;min-height:60px}
+header b{font-weight:800;font-size:18px;margin-right:auto}
+header button{background:none}header button[aria-current=true]{background:var(--up)}
+#proto{background:#3a3114}#proto .wrap{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-block:9px;font-size:14px}
+#proto select{width:auto;min-width:130px}#proto label{display:flex;gap:8px;align-items:center}#proto button{background:#57491d}
+</style>
+<header><div class="wrap"><b>Music Bracket</b><nav class="row" id="nav" style="gap:4px;flex-wrap:nowrap"></nav></div></header>
+<div id="proto"></div>
+<style>
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.song{background:var(--panel);border-radius:16px;padding:22px 20px;display:grid;gap:14px;justify-items:center;text-align:center;border-top:10px solid var(--c);align-content:start}
+.song.mine{outline:3px solid var(--ink)}
+.disc{width:min(100%,210px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#1b1c20 0 4%,var(--c) 4.5% 33%,#0c0c0f 33.5% 35%,transparent 35.5%),conic-gradient(from 20deg,#ffffff00 0 8%,#ffffff1f 13%,#ffffff00 19% 58%,#ffffff1f 63%,#ffffff00 69%),repeating-radial-gradient(circle,#0c0c0f 0 3px,#17171c 4px 5px)}
+.song h2{overflow-wrap:anywhere;font-size:clamp(19px,2.6vw,30px);font-weight:800}.song .big{font-size:38px;font-weight:800;line-height:1}
+.song button{width:100%}
+.voters{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.voter{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--up);border-radius:10px;padding:4px 6px 4px 12px;min-height:52px}
+.voter button{background:#454852;font-size:14px;padding:6px 10px;white-space:normal;line-height:1.15}
+.sw{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer;font-weight:500}
+.sw input{appearance:none;width:46px;height:27px;border-radius:20px;background:#50535f;position:relative;flex:none;margin:0;cursor:pointer}
+.sw input::after{content:"";position:absolute;width:21px;height:21px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .15s}
+.sw input:checked{background:#c2922a}.sw input:checked::after{left:22px}.sw input:disabled{opacity:.6}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.bk{display:flex;gap:26px;overflow-x:auto;padding:4px 4px 14px}
+.col{flex:0 0 208px;display:flex;flex-direction:column}.col>h3{font-size:14px;color:var(--dim);padding-bottom:6px}
+.ms{flex:1;display:flex;flex-direction:column}.w{flex:1;display:flex;align-items:center;position:relative;padding:5px 0}
+.col:not(:last-child) .w::after{content:"";position:absolute;right:-13px;width:13px;height:50%;border:solid var(--line);border-width:2px 2px 0 0;top:50%}
+.col:not(:last-child) .w:nth-child(even)::after{top:auto;bottom:50%;border-width:0 2px 2px 0}
+.col:not(:first-child) .w::before{content:"";position:absolute;left:-13px;width:13px;border-top:2px solid var(--line);top:50%}
+.mt{width:100%;display:grid;grid-template-columns:minmax(0,1fr);padding:0;background:var(--panel);overflow:hidden;gap:1px;text-align:left;border-radius:10px;font-weight:500}
+.mt.now{outline:3px solid var(--gold)}
+.ln{display:flex;align-items:center;gap:8px;padding:6px 9px;font-size:14px;border-left:5px solid var(--c,#50535f);width:100%;min-height:34px;background:var(--up)}
+.ln span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ln.l{opacity:.5}.ln.v{font-weight:800}
+.item{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.item>div:first-child{flex:1}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.pick button{justify-content:flex-start;text-align:left;border:2px solid transparent;border-left:6px solid var(--c,#50535f);line-height:1.25}
+.pick button[aria-pressed=true]{border-color:var(--gold)}
+.seedbk .col:first-child{flex-basis:min(300px,76vw)}.mt.self{outline:3px solid var(--bad)}
+.slot{border-radius:0;border-width:0 0 0 6px;border-style:solid;min-height:48px;line-height:1.2;justify-content:flex-start;text-align:left;font-weight:600;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button.slot{cursor:grab}.slot small{display:block;color:var(--dim);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.slot[aria-pressed=true],.slot.over{background:#5d4a1c;box-shadow:inset 0 0 0 2px var(--gold)}.slot.from{opacity:.35}
+.ghost{position:fixed;z-index:9;pointer-events:none;border-radius:10px;box-shadow:0 10px 30px #000a;margin:0;transform:rotate(-1.5deg)}
+.byes{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.byes>div{display:grid;gap:10px;align-content:space-between;background:var(--panel);border-radius:12px;border-left:6px solid var(--c);padding:14px}.byes>.on{box-shadow:inset 0 0 0 2px var(--gold)}
+.step{display:flex;align-items:center;gap:14px}.step output{font-size:32px;font-weight:800;min-width:34px;text-align:center}
+.brs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.br{display:grid;gap:6px;text-align:left;justify-items:start;padding:18px;background:var(--panel);align-content:start;font-weight:500}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.facts b{display:block;font-size:26px;line-height:1.15;margin:4px 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:740px;font-variant-numeric:tabular-nums}
+td,th{padding:11px 10px;text-align:right;border-top:1px solid var(--line)}th{font-size:14px;vertical-align:bottom;border:0}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--bg)}
+th button{padding:4px;background:none;font-size:14px;text-align:right;line-height:1.2}th button[aria-pressed=true]{color:var(--gold)}
+dialog{background:var(--panel);color:var(--ink);border:0;border-radius:18px;padding:24px;width:min(460px,calc(100vw - 32px));max-height:85vh;overflow:auto}dialog::backdrop{background:#000b}
+.coin{width:150px;height:150px;border-radius:50%;background:var(--gold);color:#3b2b00;display:grid;place-items:center;font-size:64px;font-weight:800;margin:10px auto;border:8px solid #d09d2c;animation:fl 1.4s cubic-bezier(.2,.7,.3,1)}
+@keyframes fl{0%{transform:rotateX(0)}40%{transform:translateY(-34px) rotateX(1000deg)}100%{transform:rotateX(2160deg)}}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#1b1c20;padding:12px 18px;border-radius:12px;font-weight:600;max-width:calc(100vw - 32px);width:max-content;z-index:5}#toast:empty{display:none}
+.champ{text-align:center;display:grid;gap:12px;justify-items:center;padding:30px 18px;background:var(--gold);color:#2b2000;border-radius:18px}.champ .disc{width:170px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+@media(max-width:520px){.duel{gap:8px}.song{padding:12px 8px}.song button,.song .btn{padding:8px;font-size:15px}header b{font-size:16px}header button{padding:8px 10px}}
+</style>
+<main class="wrap" id="app"></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s), KEY='music-bracket-proto-1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const COLORS=['#ff6b6b','#4dabf7','#ffd43b','#51cf66','#cc5de8','#ff922b','#22d3c5','#f783ac','#b8c0cc','#b08968'];
+const uid=()=>Math.random().toString(36).slice(2,9);
+let rnd=Math.random;
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const TITLES='Copper Heartbeat|Firmware Lullaby|Static Bloom|Ghost in the Router|Neon Solder|Binary Sunrise|Oil Can Waltz|Low Battery Love|Servo Shuffle|Dial Tone Dreams|Circuit Garden|Chrome Knees|Reboot Me Gently|Magnet Hands|Clockwork Choir|Paper Lanterns|Harbor Lights Out|Slow Elevator|Marigold Season|Two Left Shoes|Window Seat|Kitchen Radio|Salt and Gravel|Tuesday Forever|Borrowed Car|Moth Season|Quiet Parade|Long Way Down Main|Orange Sky Motel|Postcard Weather|Velvet Alarm|Porch Swing Theory|Second Sunrise|Glass Umbrella|Tin Roof Rain|Cardboard Crown|Night Bus Hymn|Lemon Trees|Fold the Map|Echo Park Bench|Small Thunder|Rooftop Garden|Wrong Number|Half Moon Diner|Winter Coat'.split('|');
+const ACTS=['The Paper Foxes','Mila Oren','Cassette Club','Juno Vale','North Pier','DJ Toaster','Saint Umbrella','Owen Lark'];
+
+/* ---------- bracket maths ---------- */
+const sizeFor=n=>{let s=2;while(s<n)s*=2;return s};
+const meet=(i,j)=>32-Math.clz32(i^j);          // round (1-based) in which two slots can meet
+const roundName=(r,k)=>['Final','Semifinals','Quarterfinals'][k-r]||'Round '+r;
+// Expected number of times each pair of players meets, assuming even odds.
+function cost(slots,own){
+  const n=slots.length,reach=(i,r)=>slots[i^1]==null?2**-Math.max(0,r-2):2**-(r-1);
+  let self=0,byeAdj=0;const pair={};
+  for(let i=0;i<n;i++){if(slots[i]==null)continue;
+    for(let j=i+1;j<n;j++){if(slots[j]==null)continue;
+      const r=meet(i,j),p=reach(i,r)*reach(j,r),a=own[slots[i]],b=own[slots[j]];
+      if(r===2&&slots[i^1]==null&&slots[j^1]==null)byeAdj++;
+      if(a===b)self+=p*(r===1?20:1);else{const k=a<b?a+b:b+a;pair[k]=(pair[k]||0)+p}}}
+  let even=0;for(const k in pair)even+=pair[k]**2;
+  return self*100+even+byeAdj*.6;
+}
+function draw(songs,byes){
+  const own=Object.fromEntries(songs.map(s=>[s.id,s.p])),n=sizeFor(songs.length),need=n-songs.length;
+  byes=byes.slice(0,need);
+  while(byes.length<need){                      // spread leftover byes across players
+    const c=s=>byes.filter(x=>own[x]===s.p).length;
+    byes.push(shuf(songs.filter(s=>!byes.includes(s.id))).sort((a,b)=>c(a)-c(b))[0].id)}
+  let best=null,bc=1/0;
+  for(let t=0;t<4;t++){
+    const rest=shuf(songs.map(s=>s.id).filter(x=>!byes.includes(x))),ms=byes.map(x=>[x,null]);
+    for(let i=0;i<rest.length;i+=2)ms.push([rest[i],rest[i+1]]);
+    let s=shuf(ms).flat(),c=cost(s,own);const steps=n>32?1500:3000;
+    for(let q=0;q<steps;q++){
+      const u=[...s];let i=rnd()*n|0,j=rnd()*n|0;
+      if(rnd()<.35){i&=~1;j&=~1;[u[i],u[j]]=[u[j],u[i]];[u[i+1],u[j+1]]=[u[j+1],u[i+1]]}
+      else{if(u[i]==null||u[j]==null||(u[i^1]==null)!==(u[j^1]==null))continue;[u[i],u[j]]=[u[j],u[i]]}
+      const d=cost(u,own),T=4*(1-q/steps)+.01;
+      if(d<c||rnd()<Math.exp((c-d)/T)){s=u;c=d}
+      if(c<bc){bc=c;best=[...s]}}
+    if(c<bc){bc=c;best=s}}
+  return best;
+}
+function earliestSelf(b){let m=99;b.slots.forEach((x,i)=>b.slots.forEach((y,j)=>{if(j>i&&x&&y&&song(b,x).p===song(b,y).p)m=Math.min(m,meet(i,j))}));return m}
+function build(b){
+  const k=Math.log2(b.slots.length);b.rounds=[];
+  for(let r=0;r<k;r++)b.rounds.push(Array.from({length:2**(k-r-1)},()=>({a:null,b:null,w:null,how:null,votes:{},tb:{},skips:[]})));
+  b.rounds[0].forEach((m,i)=>{m.a=b.slots[2*i];m.b=b.slots[2*i+1];if(m.a==null||m.b==null)settle(b,0,i,m.a??m.b,'bye')});
+}
+function settle(b,r,i,w,how){
+  const m=b.rounds[r][i];m.w=w;m.how=how;delete m.fun;if(how!=='bye')m.skips=[...b.players,...b.late].filter(p=>b.away[p]);
+  if(b.rounds[r+1])b.rounds[r+1][i>>1][i%2?'b':'a']=w;else b.status='done';
+}
+const song=(b,x)=>b.songs.find(s=>s.id===x);
+function cur(b){for(let r=0;r<b.rounds.length;r++)for(let i=0;i<b.rounds[r].length;i++){const m=b.rounds[r][i];if(m.a&&m.b&&!m.w)return[r,i]}return null}
+const tally=(o,m)=>{const v=Object.values(o);return[v.filter(x=>x===m.a).length,v.filter(x=>x===m.b).length]};
+function phase(b,m){
+  const wait=b.players.filter(p=>!m.votes[p]&&!b.away[p]),[x,y]=tally(m.votes,m);
+  const lw=b.late.filter(p=>!m.tb[p]&&!b.away[p]),[tx,ty]=tally(m.tb,m);
+  const res={wait,x,y,lw,tx,ty,shown:b.live||!wait.length||!!m.w};
+  res.st=m.w?'done':wait.length?'vote':x!==y?'ready':lw.length?'tb':tx!==ty?'ready':'coin';
+  res.lead=x!==y?(x>y?m.a:m.b):tx!==ty?(tx>ty?m.a:m.b):null;res.how=x!==y?'votes':'tiebreak';return res;
+}
+const newB=o=>({id:uid(),theme:'',per:3,date:new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),players:[],late:[],away:{},host:null,status:'submit',songs:[],byes:[],slots:null,rounds:null,names:true,live:true,voters:true,...o});
+
+/* ---------- sample data ---------- */
+function autoVotes(b,m,skip,taste){for(const p of b.players)if(p!==skip&&!m.votes[p]&&!b.away[p]){
+  const mineA=song(b,m.a).p===p,mineB=song(b,m.b).p===p,own=mineA?m.a:m.b,t=taste?.[p]??.7;
+  m.votes[p]=mineA!==mineB?(rnd()<t?own:own===m.a?m.b:m.a):rnd()<.5?m.a:m.b}}
+function sampleSong(b,p,used){const t=shuf(TITLES.filter(t=>!used.has(t)))[0]||'Untitled '+uid();used.add(t);return{id:uid(),p,title:t+' – '+ACTS[rnd()*ACTS.length|0],url:''}}
+function seed(){
+  let q=7;const old=rnd;rnd=()=>{q=q+0x6D2B79F5|0;let t=Math.imul(q^q>>>15,1|q);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const P=['Sam','Alex','Riley','Jordan','Casey','Morgan','Taylor'].map((name,i)=>({id:'p'+i,name,color:COLORS[i]}));
+  const taste={p0:.9,p1:.55,p2:.75,p3:.35,p4:.8,p5:.6,p6:.7},out=[];
+  const mk=(theme,date,ids,per,stop)=>{
+    const b=newB({theme,date,players:ids.map(i=>'p'+i),per,host:'p0',sample:true}),used=new Set();
+    b.players.forEach(p=>{for(let i=0;i<per;i++){const s=sampleSong(b,p,used);b.songs.push(s)}});
+    b.slots=draw(b.songs,[]);b.status='play';build(b);let n=0,c;
+    while(b.status==='play'&&n++<stop&&(c=cur(b))){const m=b.rounds[c[0]][c[1]];autoVotes(b,m,null,taste);const h=phase(b,m);
+      if(h.lead)settle(b,c[0],c[1],h.lead,h.how);else settle(b,c[0],c[1],rnd()<.5?m.a:m.b,'coin')}
+    out.unshift(b);return b};
+  mk('Acoustic only','Dec 5, 2026',[0,1,2,3],4,99);mk('Long songs','Dec 12, 2026',[0,1,2,3,4,5],1,99);mk('Not in English','Dec 19, 2026',[0,1,2,4,5],3,99);
+  const b=mk('Songs a robot would listen to','Dec 26, 2026',[0,1,2,3,4],3,4),c=cur(b),m=b.rounds[c[0]][c[1]];
+  m.votes.p1=m.a;m.votes.p3=m.b;
+  rnd=old;return{players:P,brackets:out};
+}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s?.players?.length&&s.brackets)return s}catch{}return null}
+let S=load()||seed();
+const ui={view:'home',bid:null,me:S.players[0].id,draft:{theme:'',per:3,players:[],name:'',song:'',url:'',as:null},swap:null,redo:false,sort:'wins'};
+{const live=S.brackets.find(b=>b.status==='play');if(live){ui.view='b';ui.bid=live.id}}
+const hist={};
+const pl=id=>S.players.find(p=>p.id===id)||{name:'Unknown',color:'#888'};
+const B=()=>S.brackets.find(b=>b.id===ui.bid);
+const chip=(id,tag)=>`<span class="chip" style="--c:${esc(pl(id).color)}">${esc(pl(id).name)}${typeof tag==='string'&&tag?` (${tag})`:''}</span>`;
+const col=(b,x)=>b.names&&x?esc(pl(song(b,x).p).color):'#6b6e7b';
+const title=(b,x)=>esc(song(b,x)?.title);
+let tt;const toast=t=>{$('#toast').textContent=t;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',3200)};
+function addPlayer(name){name=name.trim().slice(0,24);if(!name)return null;
+  const e=S.players.find(p=>p.name.toLowerCase()===name.toLowerCase());if(e)return e.id;
+  const used=S.players.map(p=>p.color),p={id:uid(),name,color:COLORS.find(c=>!used.includes(c))||`hsl(${S.players.length*67%360} 70% 68%)`};S.players.push(p);return p.id}
+function yt(u){const m=String(u).trim().match(/^(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{11})(.*)/);
+  if(!m)return null;const t=m[2].match(/[?&]t=(\d+)/);return{id:m[1],url:'https://www.youtube.com/watch?v='+m[1]+(t?'&t='+t[1]+'s':'')}}
+
+/* ---------- views ---------- */
+function vHome(){return`<div class="row sp"><h1>Brackets</h1><button class="pri" data-a="new">New bracket</button></div>
+<div class="brs">${S.brackets.map(b=>{const f=b.status==='done'&&song(b,b.rounds.at(-1)[0].w);
+ return`<button class="br" data-a="open" data-v="${b.id}"><h2>${esc(b.theme)}</h2><span class="dim sm">${esc(b.date)}, ${b.players.length} players, ${b.players.length*b.per} songs${b.sample?' (sample)':''}</span>
+ ${f?`<span class="gold">${esc(f.title)}</span>${b.names?chip(f.p):'<span class="dim sm">Submitter hidden</span>'}`:`<span>${{submit:'Taking submissions',seed:'Setting the seeding',play:'In progress'}[b.status]}</span>`}</button>`}).join('')||'<p class="dim">No brackets yet. Start one with New bracket.</p>'}</div>`}
+
+function preview(n){if(n<2)return'Pick at least two players.';const s=sizeFor(n),y=s-n;return`${n} songs, a ${s}-slot bracket, ${n-1} matchups, ${y?y+(y===1?' bye':' byes'):'no byes'}.${y>=n?'':y>s/4?' That is a lot of byes, so changing the song count may play better.':''}`}
+function vNew(){const d=ui.draft;return`<h1>New bracket</h1><div class="two"><div class="panel st">
+<label class="f">Theme<input id="theme" data-d="theme" maxlength="80" placeholder="Songs a robot would listen to" value="${esc(d.theme)}"></label>
+<div class="st" style="gap:6px"><b>Songs per player</b><div class="step"><button data-a="per" data-v="-1" aria-label="Fewer songs">−</button><output>${d.per}</output><button data-a="per" data-v="1" aria-label="More songs">+</button></div></div>
+<p class="gold" aria-live="polite">${preview(d.players.length*d.per)}</p></div>
+<div class="panel st"><b>Who's playing?</b><div class="pick">${S.players.map(p=>`<button data-a="who" data-v="${p.id}" aria-pressed="${d.players.includes(p.id)}" style="--c:${p.color}">${esc(p.name)}</button>`).join('')}</div>
+<form class="row" data-f="addp" style="flex-wrap:nowrap"><input id="np" data-d="name" maxlength="24" aria-label="New player name" placeholder="New player" value="${esc(d.name)}"><button>Add</button></form></div></div>
+<div class="row"><button class="pri" data-a="create">Open submissions</button><button data-a="home">Cancel</button></div>`}
+
+const head=b=>`<div class="st" style="gap:8px"><h1>${esc(b.theme)}</h1><div class="row dim sm"><span>${b.per} ${b.per===1?'song':'songs'} each</span>${[b.host,...[...b.players,...b.late].filter(p=>p!==b.host)].map(p=>chip(p,p===b.host?'Host':b.late.includes(p)?'Tiebreaker':'')).join('')}</div></div>`;
+const isHost=b=>ui.me===b.host;
+function toggles(b){const h=isHost(b),t=(k,l)=>`<label class="sw"><input type="checkbox" data-t="${k}" id="t-${k}" ${b[k]?'checked':''} ${h?'':'disabled'}>${l}</label>`;
+ return`<div class="panel"><h3>What everyone sees</h3>${t('names','Who submitted each song')}${t('live','Votes as they come in')}${t('voters','Who voted for what')}
+ ${h?`<label class="f sm" style="margin-top:8px">Pass hosting to<select id="hostsel" data-s="host">${[...b.players,...b.late].map(p=>`<option value="${p}" ${p===b.host?'selected':''}>${esc(pl(p).name)}</option>`).join('')}</select></label>`:'<p class="dim sm">The host controls these.</p>'}</div>`}
+
+function vSubmit(b){const h=isHost(b),inn=b.players.includes(ui.me),as=h&&b.players.includes(ui.draft.as)?ui.draft.as:ui.me,mine=b.songs.filter(s=>s.p===as).length,full=mine>=b.per,left=b.players.filter(p=>b.songs.filter(s=>s.p===p).length<b.per);
+return`${head(b)}<div class="two"><div class="panel st">${!inn?`<h2>Join this bracket</h2><p>You'll submit ${b.per} ${b.per===1?'song':'songs'} like everyone else.</p><button class="pri" data-a="joinp">Join as ${esc(pl(ui.me).name)}</button>`:
+`<h2>Add a song</h2>${h?`<label class="f">For<select id="as" data-s="as">${b.players.map(p=>`<option value="${p}" ${p===as?'selected':''}>${esc(pl(p).name)}</option>`).join('')}</select></label>`:''}
+<p class="dim">${mine} of ${b.per} submitted for ${esc(pl(as).name)}</p>
+<form class="st" data-f="song"><label class="f">Song and artist<input id="sg" data-d="song" maxlength="120" value="${esc(ui.draft.song)}" ${full?'disabled':''}></label><label class="f">YouTube link (optional)<input id="ur" data-d="url" inputmode="url" value="${esc(ui.draft.url)}" placeholder="https://youtu.be/…" ${full?'disabled':''}></label><button class="pri" ${full?'disabled':''}>Submit song</button></form>`}</div>
+<div class="panel"><h2>Submitted (${b.songs.length} of ${b.players.length*b.per})</h2>${b.songs.map(s=>`<div class="item"><div>${esc(s.title)}<br>${b.names?chip(s.p):s.p===ui.me?chip(s.p,'only you see this'):'<span class="dim sm">Submitter hidden</span>'}</div>${s.url?`<a class="btn" target="_blank" rel="noopener" href="${esc(s.url)}">Open in YouTube</a>`:''}${h||s.p===ui.me?`<button data-a="rm" data-v="${s.id}" aria-label="Remove ${esc(s.title)}">Remove</button>`:''}</div>`).join('')||'<p class="dim" style="padding-top:10px">Nothing yet. Songs show up here for everyone, so you can avoid duplicates.</p>'}</div></div>
+${h?`<div class="row"><button class="pri" data-a="toseed" ${left.length?'disabled':''}>Close submissions</button>${left.length?`<span class="dim">Waiting on ${left.map(p=>esc(pl(p).name)).join(', ')}</span>`:''}</div>`:''}${toggles(b)}`}
+
+function vSeed(b){const h=isHost(b),need=sizeFor(b.songs.length)-b.songs.length;
+const me=ui.me,inn=b.players.includes(me)||b.late.includes(me),V=b.byeVotes||={};
+const join=inn?'':`<div class="row"><button class="pri" data-a="late" data-v="${me}">Join late as ${esc(pl(me).name)}</button><span class="dim sm">Late friends are tiebreakers.</span></div>`;
+if(!b.slots)return`${head(b)}<div class="st"><h2>${need===1?'One song skips':need+' songs skip'} round 1</h2><p class="dim">${h?'Everyone can vote for the songs they want to see get a bye, but you decide. Any byes you leave open are spread evenly between players.':'Vote for the songs you want to see get a bye. The host makes the final call.'}</p><p class="gold" aria-live="polite">${b.byes.length} of ${need} ${need===1?'bye':'byes'} chosen by the host</p>
+<div class="byes">${b.songs.map(s=>{const on=b.byes.includes(s.id),who=[...b.players,...b.late].filter(p=>V[p]?.includes(s.id)),my=V[me]?.includes(s.id);
+return`<div class="${on?'on':''}" style="--c:${col(b,s.id)}"><div><h3>${esc(s.title)}</h3><div class="row sm">${b.names?`<span class="dim">${esc(pl(s.p).name)}</span>`:''}${on?'<b class="gold">Gets a bye</b>':''}</div></div>
+<div class="row sm"><b>${who.length} ${who.length===1?'vote':'votes'}</b>${b.voters?who.map(p=>chip(p)).join(''):''}</div>
+<div class="row">${inn?`<button data-a="byevote" data-v="${s.id}" aria-pressed="${!!my}">${my?'Your vote':'Vote'}</button>`:''}${h?`<button class="${on?'':'pri'}" data-a="bye" data-v="${s.id}" aria-pressed="${on}">${on?'Take back bye':'Give bye'}</button>`:''}</div></div>`}).join('')}</div></div>${join}
+${h?'<div class="row"><button class="pri" data-a="draw">Draw the bracket</button><button data-a="unsub">Back to submissions</button></div>':`<p class="dim">Waiting for ${esc(pl(b.host).name)} to draw the bracket.</p>`}${toggles(b)}`;
+const k=Math.log2(b.slots.length),e=earliestSelf(b),bad=e===1,T=h?'button':'div';
+const slot=j=>{const x=b.slots[j];return`<${T} class="ln slot" data-slot="${j}" ${h?`data-a="swap" data-v="${j}" aria-pressed="${ui.swap===j}"`:''} style="--c:${col(b,x)}"><span>${x?title(b,x):'<i class="dim">Bye</i>'}${x&&b.names?`<small>${esc(pl(song(b,x).p).name)}</small>`:''}</span></${T}>`};
+const through=j=>{const x=b.slots[2*j],y=b.slots[2*j+1],w=x==null?y:y==null?x:null;return`<div class="ln" style="--c:${col(b,w)}"><span>${w?title(b,w):'&nbsp;'}</span></div>`};
+return`${head(b)}<div class="st"><h2>${h?'Check the seeding':'The draw'}</h2><p>${h?'Drag a song onto another spot to swap them, or tap one and then the other. On a phone, press and hold to drag.':esc(pl(b.host).name)+' can still move songs around before it starts.'}</p>
+<p class="${bad?'bad':'gold'}" aria-live="polite">${bad?'Someone faces their own song in round 1, outlined in red.':e>k?'Nobody can ever face their own song.':'Earliest anyone can face their own song: '+roundName(e,k).toLowerCase()+'.'}</p>
+${h?`<div class="row"><button class="pri" data-a="start">Start the bracket</button><button data-a="draw">Redraw</button>${need?'<button data-a="redobye">Change byes</button>':''}<button data-a="unsub">Back to submissions</button></div>`:join}
+<div class="bk seedbk" id="bk">${Array.from({length:k},(_,r)=>`<div class="col"><h3>${roundName(r+1,k)}</h3><div class="ms">${Array.from({length:2**(k-r-1)},(_,i)=>{const x=b.slots[2*i],y=b.slots[2*i+1],self=!r&&x&&y&&song(b,x).p===song(b,y).p;
+return`<div class="w"><div class="mt ${self?'self':''}">${r===0?slot(2*i)+slot(2*i+1):r===1?through(2*i)+through(2*i+1):'<div class="ln"><span>&nbsp;</span></div>'.repeat(2)}</div></div>`}).join('')}</div></div>`).join('')}</div></div>${toggles(b)}`}
+
+const HOW={votes:'by votes',coin:'on a coin flip',tiebreak:'on a tiebreaker vote',host:'by host decision',bye:'with a bye'};
+const score=(b,m)=>{const[x,y]=tally(m.votes,m);return m.w===m.a?x+'–'+y:y+'–'+x};
+const tieStage=h=>!h.wait.length&&h.x===h.y;
+function card(b,m,x,h){const s=song(b,x),me=ui.me,isA=x===m.a,inP=b.players.includes(me),inL=b.late.includes(me),tie=tieStage(h),fun=tie?{}:m.fun||{};
+ const locked=inP?(!b.live&&!h.wait.length)||Object.keys(m.tb).length:tie&&h.st!=='tb';
+ const mine=(inP?m.votes:tie?m.tb:fun)[me]===x,who=[...b.players.filter(p=>m.votes[p]===x),...b.late.filter(p=>m.tb[p]===x)],extra=b.late.filter(p=>fun[p]===x);
+ return`<article class="song ${mine?'mine':''}" style="--c:${col(b,x)}"><h2>${esc(s.title)}</h2>${b.names?chip(s.p):''}
+ ${s.url?`<a class="btn" target="_blank" rel="noopener" href="${esc(s.url)}">Open in YouTube</a>`:''}
+ ${inP||inL?`<button class="${mine?'':'pri'}" data-a="vote" data-v="${x}" ${locked?'disabled':''}>${mine?'Your vote':'Vote'}</button>`:''}
+ ${h.shown?`<span class="big">${isA?h.x:h.y}</span>${h.tx+h.ty?`<span class="gold">Tiebreaker: ${isA?h.tx:h.ty}</span>`:''}${b.voters?`<span class="row sm" style="justify-content:center">${who.map(p=>chip(p,b.late.includes(p)?'Tiebreaker':'')).join('')}${extra.map(p=>chip(p,'Tiebreaker')).join('')}</span>`:extra.length?`<span class="dim sm">+${extra.length} tiebreaker, not counted</span>`:''}`:''}</article>`}
+function vPlay(b){const c=cur(b),h=isHost(b),k=b.rounds.length;let top='';
+if(c){const m=b.rounds[c[0]][c[1]],p=phase(b,m),all=[...b.players,...b.late],tie=tieStage(p);
+ const inn=b.players.includes(ui.me)||b.late.includes(ui.me);
+ const msg={vote:b.live?`Waiting on ${p.wait.length} ${p.wait.length===1?'vote':'votes'}`:`${Object.keys(m.votes).length} in, ${p.wait.length} to go. Votes stay hidden until everyone is in.`,ready:`“${title(b,p.lead)}” wins ${HOW[p.how]}`,tb:`Tied ${p.x}–${p.y}. Late friends break it.`,coin:`Tied ${p.x}–${p.y}. ${b.late.some(l=>m.tb[l])?'The tiebreakers tied too.':'No tiebreakers here.'} Time for a coin flip.`}[p.st];
+ const n=b.rounds.flat().filter(z=>z.w&&z.how!=='bye').length;
+ top=`<div class="st"><div class="row sp"><h2>${roundName(c[0]+1,k)}</h2><span class="dim">Matchup ${n+1} of ${b.songs.length-1}</span></div>
+ <div class="duel">${card(b,m,m.a,p)}${card(b,m,m.b,p)}</div>
+ <div class="panel st"><h3 aria-live="polite" class="${p.st==='vote'?'':'gold'}">${msg}</h3>
+ ${h?`<div class="row">${p.st==='ready'?'<button class="pri" data-a="ok">Next matchup</button>':''}${p.st==='coin'?'<button class="pri" data-a="flip">Flip the coin</button>':''}<button data-a="pickw">Pick the winner yourself</button></div>`:p.st==='vote'?'':'<p class="dim">Waiting for the host.</p>'}
+ <div class="voters">${all.map(q=>{const L=b.late.includes(q),v=(L?tie?m.tb:m.fun||{}:m.votes)[q],aw=b.away[q];
+ return`<div class="voter"><span>${chip(q,L?'Tiebreaker':'')}<br><span class="dim sm">${aw?'Skipped, not counted':L&&!tie?(v?'Voted, just for fun':'Only counts in a tie'):v?'Voted':'Waiting'}</span></span>${h?(aw?`<button data-a="back" data-v="${q}">${esc(pl(q).name)} is back</button>`:v||L&&!tie?'':`<button data-a="skip" data-v="${q}">Skip ${esc(pl(q).name)}'s vote</button>`):''}</div>`}).join('')}</div>
+ ${!inn?`<button class="pri" data-a="late" data-v="${ui.me}">Join late as ${esc(pl(ui.me).name)}</button><p class="dim sm">Late friends can vote every time, but it only counts when there's a tie.</p>`:''}</div></div>`}
+else{const f=b.rounds.at(-1)[0],s=song(b,f.w);top=`<div class="champ"><div class="disc" style="--c:${col(b,f.w)}" role="img" aria-label="Winning record"></div><h2 style="font-size:32px">${esc(s.title)}</h2><p><b>${b.names?esc(pl(s.p).name)+' wins':'Wins'} the bracket ${HOW[f.how]}, ${score(b,f)}</b></p></div>`}
+const fresh=!b.rounds.flat().some(m=>Object.keys(m.votes).length||m.w&&m.how!=='bye');
+return`${head(b)}${top}<div class="st"><div class="row sp"><h2>Bracket</h2>${h?`<div class="row">${fresh?'<button data-a="reseed">Edit seeding</button>':''}<button data-a="undo" ${hist[b.id]?.length?'':'disabled'}>Undo last result</button></div>`:''}</div><p class="dim sm">Tap a finished matchup to see its votes.</p>
+<div class="bk" id="bk">${b.rounds.map((R,r)=>`<div class="col"><h3>${roundName(r+1,k)}</h3><div class="ms">${R.map((m,i)=>`<div class="w"><button class="mt ${c&&c[0]===r&&c[1]===i?'now':''}" data-a="det" data-v="${r}-${i}">${['a','b'].map(z=>{const x=m[z];return`<div class="ln ${m.w&&m.how!=='bye'?(m.w===x?'v':'l'):''}" style="--c:${col(b,x)}"><span>${x?title(b,x):m.how==='bye'?'<i class="dim">Bye</i>':'&nbsp;'}</span>${m.w&&m.how!=='bye'?tally(m.votes,m)[z==='a'?0:1]:''}</div>`}).join('')}</button></div>`).join('')}</div></div>`).join('')}</div></div>${toggles(b)}`}
+
+/* ---------- stats ---------- */
+function stats(){return S.players.map(p=>{const s={p,n:0,wins:0,finals:0,mw:0,ml:0,run:0,own:0,ownN:0,pick:0,pickN:0,cw:0,cl:0};
+ for(const b of S.brackets){if(b.status!=='done')continue;
+  const inn=b.players.includes(p.id),k=b.rounds.length;let best=0;
+  b.rounds.forEach((R,r)=>R.forEach(m=>{
+   if(m.how==='bye'){if(song(b,m.w).p===p.id)best=Math.max(best,1);return}
+   const A=song(b,m.a).p===p.id,Z=song(b,m.b).p===p.id,W=song(b,m.w).p===p.id;
+   if(W)best=Math.max(best,r+1);
+   if(A!==Z){W?s.mw++:s.ml++;if(m.how==='coin')W?s.cw++:s.cl++}
+   if((A||Z)&&r===k-1)s.finals++;
+   const v=m.votes[p.id];if(v){s.pickN++;if(v===m.w)s.pick++;if(A!==Z){s.ownN++;if(v===(A?m.a:m.b))s.own++}}}));
+  if(inn){s.n++;s.run+=best/k;if(best===k)s.wins++}}
+ const q=(a,b)=>b?a/b:null;return{...s,avg:q(s.run,s.n),ownP:q(s.own,s.ownN),pickP:q(s.pick,s.pickN),mP:q(s.mw,s.mw+s.ml),cP:q(s.cw,s.cw+s.cl)}}).filter(s=>s.n)}
+const pc=v=>v==null?'–':Math.round(v*100)+'%';
+function vStats(){const L=stats();if(!L.length)return'<h1>Stats</h1><p class="dim">Finish a bracket and the leaderboard starts here.</p>';
+ const C=[['wins','Bracket wins',s=>s.wins],['finals','Finals reached',s=>s.finals],['mP','Matchups won',s=>s.mw+'–'+s.ml],['avg','Average run',s=>pc(s.avg)],['ownP','Votes for own song',s=>pc(s.ownP)],['pickP','Backs the winner',s=>pc(s.pickP)],['cP','Coin flips won',s=>s.cw+'–'+s.cl]];
+ L.sort((a,b)=>(b[ui.sort]??-1)-(a[ui.sort]??-1)||b.wins-a.wins||(b.avg??0)-(a.avg??0));
+ const ex=(k,hi)=>{const l=L.filter(s=>s[k]!=null);if(!l.length)return'–';const v=(hi?Math.max:Math.min)(...l.map(s=>s[k]));return l.filter(s=>s[k]===v).map(s=>esc(s.p.name)).join(', ')+' <span class="dim" style="font-size:17px">'+(k==='wins'?v:pc(v))+'</span>'};
+ return`<h1>Stats</h1><div class="facts">${[['Most bracket wins','wins',1],['Gets furthest on average','avg',1],['Goes out earliest on average','avg',0],['Votes for their own song most','ownP',1],['Votes for their own song least','ownP',0],['Backs the winner most','pickP',1],['Backs the winner least','pickP',0]].map(([l,k,h])=>`<div class="panel"><span class="dim">${l}</span><b>${ex(k,h)}</b></div>`).join('')}</div>
+ <div class="scroll"><table><thead><tr><th>Player</th>${C.map(c=>`<th><button data-a="sort" data-v="${c[0]}" aria-pressed="${ui.sort===c[0]}">${c[1]}</button></th>`).join('')}</tr></thead><tbody>${L.map(s=>`<tr><td>${chip(s.p.id)}</td>${C.map(c=>`<td>${c[2](s)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+ <p class="dim sm">Tap a column to sort. Average run is how far a player's best song gets, where 100% is winning the bracket. Skipped votes and tiebreaker votes are left out. ${S.brackets.some(b=>b.sample)?'These numbers include made-up sample brackets.':''}</p>`}
+
+/* ---------- render ---------- */
+function render(){
+ const f=document.activeElement,key=f?.id?'#'+f.id:f?.dataset?.a?`[data-a="${f.dataset.a}"]${f.dataset.v?`[data-v="${f.dataset.v}"]`:''}`:null,sx=$('#bk')?.scrollLeft;
+ const b=B();if(ui.view==='b'&&!b)ui.view='home';
+ $('#nav').innerHTML=[['home','Brackets'],['stats','Stats']].map(([v,l])=>`<button data-a="${v}" aria-current="${ui.view===v}">${l}</button>`).join('');
+ const act=b&&ui.view==='b'?(b.status==='submit'?'<button data-a="fill">Fill in sample songs</button>':b.status==='play'||b.status==='seed'&&!b.slots?'<button data-a="cast">Cast votes for the others</button>':''):'';
+ $('#proto').innerHTML=`<div class="wrap"><label>Prototype: try it as <select id="me" data-s="me">${S.players.map(p=>`<option value="${p.id}" ${p.id===ui.me?'selected':''}>${esc(p.name)}${b&&ui.view==='b'?(p.id===b.host?' (host)':b.players.includes(p.id)?'':b.late.includes(p.id)?' (tiebreaker)':' (not in yet)'):''}</option>`).join('')}</select></label>${act}<button data-a="reset">Start over</button></div>`;
+ $('#app').innerHTML=ui.view==='home'?vHome():ui.view==='new'?vNew():ui.view==='stats'?vStats():{submit:vSubmit,seed:vSeed,play:vPlay,done:vPlay}[b.status](b);
+ if(sx&&$('#bk'))$('#bk').scrollLeft=sx;
+ if(key)try{$(key)?.focus({preventScroll:true})}catch{}
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
+}
+const dlg=$('#dlg');let flipping=false;dlg.addEventListener('cancel',e=>{if(flipping)e.preventDefault()});
+const show=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()};
+function decide(b,w,how){const[r,i]=cur(b);(hist[b.id]||=[]).push(JSON.stringify(b));settle(b,r,i,w,how);const m=b.rounds[r][i];toast(`“${song(b,w).title}” wins ${score(b,m)} ${HOW[how]}`)}
+function swapSlots(i,v){const b=B(),u=[...b.slots];if(i===v)return;[u[i],u[v]]=[u[v],u[i]];
+ if(u[i]==null&&u[i^1]==null||u[v]==null&&u[v^1]==null)return toast('That would leave a matchup with no songs.');
+ b.slots=u;b.byes=u.filter((x,j)=>x&&u[j^1]==null)}
+const go=v=>{ui.view=v;ui.swap=null;render();scrollTo(0,0)};
+const A={
+ home:()=>go('home'),stats:()=>go('stats'),new:()=>{if(!ui.draft.players.length)ui.draft.players=[ui.me];go('new')},open:v=>{ui.bid=v;go('b')},sort:v=>{ui.sort=v},
+ per:v=>{ui.draft.per=Math.min(8,Math.max(1,ui.draft.per+ +v))},
+ who:v=>{const p=ui.draft.players;p.includes(v)?p.splice(p.indexOf(v),1):p.push(v)},
+ create:()=>{const d=ui.draft;if(!d.theme.trim())return toast('Give the bracket a theme first.');if(d.players.length<2)return toast('Pick at least two players.');
+  const b=newB({theme:d.theme.trim(),per:d.per,players:[...d.players],host:d.players.includes(ui.me)?ui.me:d.players[0]});S.brackets.unshift(b);ui.me=b.host;ui.bid=b.id;d.theme='';d.players=[];go('b');return 1},
+ joinp:()=>{B().players.push(ui.me)},rm:v=>{const b=B();b.songs=b.songs.filter(s=>s.id!==v)},
+ fill:()=>{const b=B(),u=new Set(b.songs.map(s=>s.title.split(' – ')[0]));b.players.forEach(p=>{while(b.songs.filter(s=>s.p===p).length<b.per)b.songs.push(sampleSong(b,p,u))})},
+ toseed:()=>{const b=B();b.status='seed';b.byes=[];b.byeVotes={};b.slots=sizeFor(b.songs.length)===b.songs.length?draw(b.songs,[]):null;go('b');return 1},
+ unsub:()=>{const b=B();b.status='submit';b.slots=null},
+ bye:v=>{const b=B(),n=sizeFor(b.songs.length)-b.songs.length,i=b.byes.indexOf(v);if(i>=0)b.byes.splice(i,1);else if(b.byes.length<n)b.byes.push(v);else toast(`Only ${n} ${n===1?'bye':'byes'} in this bracket. Tap a chosen song to free one up.`)},
+ draw:()=>{const b=B();b.slots=draw(b.songs,[...b.byes]);ui.swap=null},redobye:()=>{B().slots=null},
+ swap:v=>{v=+v;const i=ui.swap;if(i==null){ui.swap=v;return}ui.swap=null;swapSlots(i,v)},
+ start:()=>{const b=B();b.status='play';build(b);hist[b.id]=[];go('b');return 1},
+ reseed:()=>{const b=B();b.status='seed';b.rounds=null},
+ vote:v=>{const b=B(),m=b.rounds[cur(b)[0]][cur(b)[1]],me=ui.me;delete b.away[me];(b.players.includes(me)?m.votes:tieStage(phase(b,m))?m.tb:(m.fun||={}))[me]=v},
+ skip:v=>{B().away[v]=1},back:v=>{delete B().away[v]},
+ late:v=>{const b=B();if(!b.late.includes(v)&&!b.players.includes(v))b.late.push(v)},
+ cast:()=>{const b=B();if(b.status==='seed'){const n=sizeFor(b.songs.length)-b.songs.length;[...b.players,...b.late].forEach(p=>{if(p!==ui.me)(b.byeVotes||={})[p]=shuf(b.songs).sort((x,y)=>(y.p===p)-(x.p===p)).slice(0,Math.min(n,2)).map(s=>s.id)});return}const c=cur(b);if(!c)return;const m=b.rounds[c[0]][c[1]];if(phase(b,m).st==='tb')b.late.forEach(p=>{if(p!==ui.me&&!b.away[p])m.tb[p]||=rnd()<.5?m.a:m.b});else{autoVotes(b,m,ui.me);if(!tieStage(phase(b,m)))b.late.forEach(p=>{if(p!==ui.me&&!b.away[p])(m.fun||={})[p]||=rnd()<.5?m.a:m.b})}},
+ ok:()=>{const b=B(),c=cur(b),h=phase(b,b.rounds[c[0]][c[1]]);if(h.st==='ready')decide(b,h.lead,h.how)},
+ pickw:()=>{const b=B(),c=cur(b),m=b.rounds[c[0]][c[1]];show(`<div class="st"><h2>Pick the winner</h2><p>This ends the matchup now and is saved as a host decision. Votes already cast are kept.</p><button class="pri" data-a="hand" data-v="${m.a}">${title(b,m.a)}</button><button class="pri" data-a="hand" data-v="${m.b}">${title(b,m.b)}</button><button data-a="close">Cancel</button></div>`);return 1},
+ hand:v=>{dlg.close();decide(B(),v,'host')},
+ byevote:v=>{const b=B(),n=sizeFor(b.songs.length)-b.songs.length,l=(b.byeVotes||={})[ui.me]||=[],i=l.indexOf(v);if(i>=0)l.splice(i,1);else if(l.length<n)l.push(v);else if(n===1)l[0]=v;else toast(`You can vote for up to ${n} songs. Tap one of yours to take it back.`)},
+ flip:()=>{const b=B(),c=cur(b),m=b.rounds[c[0]][c[1]],w=Math.random()<.5?m.a:m.b;if(flipping)return 1;flipping=true;
+  show(`<div class="st" style="text-align:center"><h2>Coin flip</h2><p>A is “${title(b,m.a)}”<br>B is “${title(b,m.b)}”</p><div class="coin">${w===m.a?'A':'B'}</div><h2 id="fr" aria-live="polite">&nbsp;</h2><button class="pri" id="fc" data-a="close" disabled>Continue</button></div>`);
+  setTimeout(()=>{$('#fr').textContent=`“${song(b,w).title}” moves on`;$('#fc').disabled=false;flipping=false;decide(b,w,'coin');render()},matchMedia('(prefers-reduced-motion:reduce)').matches?0:1450);return 1},
+ undo:()=>{const b=B(),j=hist[b.id]?.pop();if(j){S.brackets[S.brackets.indexOf(b)]=JSON.parse(j);toast('Last result undone')}},
+ det:v=>{const b=B(),[r,i]=v.split('-'),m=b.rounds[r][i];if(!m.w)return 1;
+  const line=(l,o,x)=>{const w=Object.keys(o).filter(p=>o[p]===x);return w.length?`<p class="row sm">${l}${w.map(chip).join('')}</p>`:''};
+  show(`<div class="st"><h2>${roundName(+r+1,b.rounds.length)}</h2>${[m.a,m.b].filter(Boolean).map(x=>`<div class="panel" style="background:var(--up)"><h3 class="${x===m.w?'gold':''}">${title(b,x)}</h3>${m.how==='bye'?'':`<p>${tally(m.votes,m)[x===m.a?0:1]} votes</p>`}${b.voters?line('',m.votes,x)+line('Tiebreakers: ',m.tb,x):''}</div>`).join('')}<p>Won ${HOW[m.how]}.</p>${b.voters&&m.skips.length?`<p class="row sm dim">Skipped: ${m.skips.map(chip).join('')}</p>`:''}<button class="pri" data-a="close">Close</button></div>`);return 1},
+ close:()=>{dlg.close();return 1},
+ reset:()=>{show('<div class="st"><h2>Start over?</h2><p>This brings back the sample data and removes anything you entered in the prototype.</p><div class="row"><button class="pri" data-a="reset2">Start over</button><button data-a="close">Keep it</button></div></div>');return 1},
+ reset2:()=>{dlg.close();S=seed();ui.me=S.players[0].id;ui.bid=S.brackets[0].id;for(const k in hist)delete hist[k];go('b');return 1}
+};
+document.addEventListener('click',e=>{if(noClick){noClick=false;return}const t=e.target.closest('[data-a]');if(!t||t.disabled)return;if(!A[t.dataset.a](t.dataset.v))render()});
+/* drag and drop for seeding: mouse drags at once, touch after a short hold */
+let drag=null,noClick=false;
+const slotAt=(x,y)=>document.elementFromPoint(x,y)?.closest('[data-slot]');
+function lift(){const d=drag,q=d.t.getBoundingClientRect();d.on=true;ui.swap=null;d.g=d.t.cloneNode(true);d.g.classList.add('ghost');d.g.removeAttribute('data-slot');d.g.removeAttribute('data-a');d.g.style.width=q.width+'px';d.dx=d.x-q.left;d.dy=d.y-q.top;d.t.classList.add('from');document.body.append(d.g);follow();
+ const tick=()=>{if(drag!==d)return;const v=d.y<80?-10:d.y>innerHeight-80?10:0;if(v){scrollBy(0,v);follow()}requestAnimationFrame(tick)};tick()}
+function follow(){const d=drag;d.g.style.left=d.x-d.dx+'px';d.g.style.top=d.y-d.dy+'px';const o=slotAt(d.x,d.y);if(o!==d.o){d.o?.classList.remove('over');d.o=o;if(o!==d.t)o?.classList.add('over')}}
+function drop(){clearTimeout(drag?.tm);drag?.g?.remove();drag?.t.classList.remove('from');drag?.o?.classList.remove('over');drag=null}
+document.addEventListener('pointerdown',e=>{noClick=false;const t=e.target.closest('button[data-slot]');if(!t||e.button||drag)return;drag={t,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,id:e.pointerId};if(e.pointerType==='touch')drag.tm=setTimeout(lift,260)});
+document.addEventListener('pointermove',e=>{const d=drag;if(!d||e.pointerId!==d.id)return;d.x=e.clientX;d.y=e.clientY;if(!d.on){if(Math.hypot(d.x-d.x0,d.y-d.y0)<7)return;if(d.tm)return drop();lift()}else follow()});
+document.addEventListener('pointerup',e=>{const d=drag;if(!d||e.pointerId!==d.id)return;const o=d.on&&d.o,on=d.on;drop();if(on){noClick=true;setTimeout(()=>noClick=false,60);if(o)swapSlots(+d.t.dataset.slot,+o.dataset.slot);render()}});
+document.addEventListener('pointercancel',drop);
+document.addEventListener('touchmove',e=>{if(drag?.on)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(drag)e.preventDefault()});
+document.addEventListener('input',e=>{const k=e.target.dataset.d;if(k)ui.draft[k]=e.target.value});
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.t){B()[d.t]=e.target.checked;render()}
+ if(d.s==='me')ui.me=e.target.value;if(d.s==='host')B().host=e.target.value;if(d.s==='as')ui.draft.as=e.target.value;if(d.s)render()});
+document.addEventListener('submit',e=>{e.preventDefault();const d=ui.draft;
+ if(e.target.dataset.f==='addp'){const id=addPlayer(d.name);if(!id)return toast('Type a name first.');if(!d.players.includes(id))d.players.push(id);d.name='';return render()}
+ const b=B(),as=isHost(b)&&b.players.includes(d.as)?d.as:ui.me,u=yt(d.url),t=d.song.trim();
+ if(!t)return toast('Add the song and artist.');if(d.url.trim()&&!u)return toast('That is not a YouTube video link. Fix it, or leave it blank.');
+ const n=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,''),dup=b.songs.find(s=>u&&s.url&&yt(s.url)?.id===u.id||n(s.title)&&n(s.title)===n(t));
+ if(dup)return toast(`“${dup.title}” is already in this bracket. Pick another song.`);
+ b.songs.push({id:uid(),p:as,title:t,url:u?.url||''});d.song=d.url='';render()});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,ui}));
+const boot=d=>{if(d?.S?.players&&d.ui){S=d.S;Object.assign(ui,d.ui)}render()};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+window.__t={draw,cost,meet,sizeFor};
+}
+</script>
+</body>
+</html>
