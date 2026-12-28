@@ -43,7 +43,6 @@ header button{background:none}header button[aria-current=true]{background:var(--
 .duel{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .song{background:var(--panel);border-radius:16px;padding:22px 20px;display:grid;gap:14px;justify-items:center;text-align:center;border-top:10px solid var(--c);align-content:start}
 .song.mine{outline:3px solid var(--ink)}
-.disc{width:min(100%,210px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#1b1c20 0 4%,var(--c) 4.5% 33%,#0c0c0f 33.5% 35%,transparent 35.5%),conic-gradient(from 20deg,#ffffff00 0 8%,#ffffff1f 13%,#ffffff00 19% 58%,#ffffff1f 63%,#ffffff00 69%),repeating-radial-gradient(circle,#0c0c0f 0 3px,#17171c 4px 5px)}
 .song h2{overflow-wrap:anywhere;font-size:clamp(19px,2.6vw,30px);font-weight:800}.song .big{font-size:38px;font-weight:800;line-height:1}
 .song button{width:100%}
 .voters{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
@@ -86,7 +85,7 @@ dialog{background:var(--panel);color:var(--ink);border:0;border-radius:18px;padd
 .coin{width:150px;height:150px;border-radius:50%;background:var(--gold);color:#3b2b00;display:grid;place-items:center;font-size:64px;font-weight:800;margin:10px auto;border:8px solid #d09d2c;animation:fl 1.4s cubic-bezier(.2,.7,.3,1)}
 @keyframes fl{0%{transform:rotateX(0)}40%{transform:translateY(-34px) rotateX(1000deg)}100%{transform:rotateX(2160deg)}}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#1b1c20;padding:12px 18px;border-radius:12px;font-weight:600;max-width:calc(100vw - 32px);width:max-content;z-index:5}#toast:empty{display:none}
-.champ{text-align:center;display:grid;gap:12px;justify-items:center;padding:30px 18px;background:var(--gold);color:#2b2000;border-radius:18px}.champ .disc{width:170px}
+.champ{text-align:center;display:grid;gap:12px;justify-items:center;padding:30px 18px;background:var(--gold);color:#2b2000;border-radius:18px}
 @media(max-width:760px){.two{grid-template-columns:1fr}}
 @media(max-width:520px){.duel{gap:8px}.song{padding:12px 8px}.song button,.song .btn{padding:8px;font-size:15px}header b{font-size:16px}header button{padding:8px 10px}}
 </style>
@@ -270,7 +269,7 @@ if(c){const m=b.rounds[c[0]][c[1]],p=phase(b,m),all=[...b.players,...b.late],tie
  <div class="voters">${all.map(q=>{const L=b.late.includes(q),v=(L?tie?m.tb:m.fun||{}:m.votes)[q],aw=b.away[q];
  return`<div class="voter"><span>${chip(q,L?'Tiebreaker':'')}<br><span class="dim sm">${aw?'Skipped, not counted':L&&!tie?(v?'Voted, just for fun':'Only counts in a tie'):v?'Voted':'Waiting'}</span></span>${h?(aw?`<button data-a="back" data-v="${q}">${esc(pl(q).name)} is back</button>`:v||L&&!tie?'':`<button data-a="skip" data-v="${q}">Skip ${esc(pl(q).name)}'s vote</button>`):''}</div>`}).join('')}</div>
  ${!inn?`<button class="pri" data-a="late" data-v="${ui.me}">Join late as ${esc(pl(ui.me).name)}</button><p class="dim sm">Late friends can vote every time, but it only counts when there's a tie.</p>`:''}</div></div>`}
-else{const f=b.rounds.at(-1)[0],s=song(b,f.w);top=`<div class="champ"><div class="disc" style="--c:${col(b,f.w)}" role="img" aria-label="Winning record"></div><h2 style="font-size:32px">${esc(s.title)}</h2><p><b>${b.names?esc(pl(s.p).name)+' wins':'Wins'} the bracket ${HOW[f.how]}, ${score(b,f)}</b></p></div>`}
+else{const f=b.rounds.at(-1)[0],s=song(b,f.w);top=`<div class="champ"><h2 style="font-size:32px">${esc(s.title)}</h2><p><b>${b.names?esc(pl(s.p).name)+' wins':'Wins'} the bracket ${HOW[f.how]}, ${score(b,f)}</b></p></div>`}
 const fresh=!b.rounds.flat().some(m=>Object.keys(m.votes).length||m.w&&m.how!=='bye');
 return`${head(b)}${top}<div class="st"><div class="row sp"><h2>Bracket</h2>${h?`<div class="row">${fresh?'<button data-a="reseed">Edit seeding</button>':''}<button data-a="undo" ${hist[b.id]?.length?'':'disabled'}>Undo last result</button></div>`:''}</div><p class="dim sm">Tap a finished matchup to see its votes.</p>
 <div class="bk" id="bk">${b.rounds.map((R,r)=>`<div class="col"><h3>${roundName(r+1,k)}</h3><div class="ms">${R.map((m,i)=>`<div class="w"><button class="mt ${c&&c[0]===r&&c[1]===i?'now':''}" data-a="det" data-v="${r}-${i}">${['a','b'].map(z=>{const x=m[z];return`<div class="ln ${m.w&&m.how!=='bye'?(m.w===x?'v':'l'):''}" style="--c:${col(b,x)}"><span>${x?title(b,x):m.how==='bye'?'<i class="dim">Bye</i>':'&nbsp;'}</span>${m.w&&m.how!=='bye'?tally(m.votes,m)[z==='a'?0:1]:''}</div>`}).join('')}</button></div>`).join('')}</div></div>`).join('')}</div></div>${toggles(b)}`}
