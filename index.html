@@ -271,30 +271,45 @@ if(c){const m=b.rounds[c[0]][c[1]],p=phase(b,m),all=[...b.players,...b.late],tie
  ${!inn?`<button class="pri" data-a="late" data-v="${ui.me}">Join late as ${esc(pl(ui.me).name)}</button><p class="dim sm">Late friends can vote every time, but it only counts when there's a tie.</p>`:''}</div></div>`}
 else{const f=b.rounds.at(-1)[0],s=song(b,f.w);top=`<div class="champ"><h2 style="font-size:32px">${esc(s.title)}</h2><p><b>${b.names?esc(pl(s.p).name)+' wins':'Wins'} the bracket ${HOW[f.how]}, ${score(b,f)}</b></p></div>`}
 const fresh=!b.rounds.flat().some(m=>Object.keys(m.votes).length||m.w&&m.how!=='bye');
-return`${head(b)}${top}<div class="st"><div class="row sp"><h2>Bracket</h2>${h?`<div class="row">${fresh?'<button data-a="reseed">Edit seeding</button>':''}<button data-a="undo" ${hist[b.id]?.length?'':'disabled'}>Undo last result</button></div>`:''}</div><p class="dim sm">Tap a finished matchup to see its votes.</p>
+return`${head(b)}${top}${c?'':vSummary(b)}<div class="st"><div class="row sp"><h2>Bracket</h2>${h?`<div class="row">${fresh?'<button data-a="reseed">Edit seeding</button>':''}<button data-a="undo" ${hist[b.id]?.length?'':'disabled'}>Undo last result</button></div>`:''}</div><p class="dim sm">Tap a finished matchup to see its votes.</p>
 <div class="bk" id="bk">${b.rounds.map((R,r)=>`<div class="col"><h3>${roundName(r+1,k)}</h3><div class="ms">${R.map((m,i)=>`<div class="w"><button class="mt ${c&&c[0]===r&&c[1]===i?'now':''}" data-a="det" data-v="${r}-${i}">${['a','b'].map(z=>{const x=m[z];return`<div class="ln ${m.w&&m.how!=='bye'?(m.w===x?'v':'l'):''}" style="--c:${col(b,x)}"><span>${x?title(b,x):m.how==='bye'?'<i class="dim">Bye</i>':'&nbsp;'}</span>${m.w&&m.how!=='bye'?tally(m.votes,m)[z==='a'?0:1]:''}</div>`}).join('')}</button></div>`).join('')}</div></div>`).join('')}</div></div>${toggles(b)}`}
 
 /* ---------- stats ---------- */
-function stats(){return S.players.map(p=>{const s={p,n:0,wins:0,finals:0,mw:0,ml:0,run:0,own:0,ownN:0,pick:0,pickN:0,cw:0,cl:0};
- for(const b of S.brackets){if(b.status!=='done')continue;
-  const inn=b.players.includes(p.id),k=b.rounds.length;let best=0;
-  b.rounds.forEach((R,r)=>R.forEach(m=>{
+function stats(list=S.brackets){return S.players.map(p=>{const s={p,sr:0,sn:0,raw:0,best:0,got:0,ch:0,chN:0,n:0,wins:0,finals:0,mw:0,ml:0,run:0,own:0,ownN:0,pick:0,pickN:0,cw:0,cl:0};
+ for(const b of list){if(b.status!=='done')continue;
+  const inn=b.players.includes(p.id),k=b.rounds.length,ch=b.rounds.at(-1)[0].w,runs={};let best=0;for(const x of b.songs)if(x.p===p.id)runs[x.id]=0;
+  b.rounds.forEach((R,r)=>R.forEach(m=>{if(m.w in runs)runs[m.w]=r+1;
    if(m.how==='bye'){if(song(b,m.w).p===p.id)best=Math.max(best,1);return}
    const A=song(b,m.a).p===p.id,Z=song(b,m.b).p===p.id,W=song(b,m.w).p===p.id;
    if(W)best=Math.max(best,r+1);
    if(A!==Z){W?s.mw++:s.ml++;if(m.how==='coin')W?s.cw++:s.cl++}
    if((A||Z)&&r===k-1)s.finals++;
-   const v=m.votes[p.id];if(v){s.pickN++;if(v===m.w)s.pick++;if(A!==Z){s.ownN++;if(v===(A?m.a:m.b))s.own++}}}));
+   const[va,vb]=tally(m.votes,m);s.got+=(A?va:0)+(Z?vb:0);
+   const v=m.votes[p.id];if(v){s.pickN++;if(v===m.w)s.pick++;if(m.a===ch||m.b===ch){s.chN++;if(v===ch)s.ch++}if(A!==Z){s.ownN++;if(v===(A?m.a:m.b))s.own++}}}));
+  for(const x in runs){s.sn++;s.raw+=runs[x];s.sr+=runs[x]/k}s.best=best;
   if(inn){s.n++;s.run+=best/k;if(best===k)s.wins++}}
- const q=(a,b)=>b?a/b:null;return{...s,avg:q(s.run,s.n),ownP:q(s.own,s.ownN),pickP:q(s.pick,s.pickN),mP:q(s.mw,s.mw+s.ml),cP:q(s.cw,s.cw+s.cl)}}).filter(s=>s.n)}
+ const q=(a,b)=>b?a/b:null;return{...s,avg:q(s.run,s.n),songP:q(s.sr,s.sn),songR:q(s.raw,s.sn),chP:q(s.ch,s.chN),ownP:q(s.own,s.ownN),pickP:q(s.pick,s.pickN),mP:q(s.mw,s.mw+s.ml),cP:q(s.cw,s.cw+s.cl)}}).filter(s=>s.n)}
 const pc=v=>v==null?'–':Math.round(v*100)+'%';
+function vSummary(b){
+ if(!b.names)return'<div class="panel"><h2>Bracket summary</h2><p class="dim" style="margin-top:6px">Hidden while submitters are anonymous. The host can turn on “Who submitted each song” to show it.</p></div>';
+ const k=b.rounds.length,L=stats([b]).sort((x,y)=>y.best-x.best||y.songR-x.songR||y.mw-x.mw),of=(a,n)=>n?`${a} of ${n}<br><span class="dim sm">${pc(a/n)}</span>`:'–';
+ const fin=n=>n===k?'Winner':n===k-1?'Runner-up':roundName(n+1,k);
+ const top=(key,txt)=>{const l=L.filter(s=>s[key]!=null);if(!l.length)return'–';const v=Math.max(...l.map(s=>s[key])),w=l.filter(s=>s[key]===v);return`${w.map(s=>esc(s.p.name)).join(', ')}</b><span class="dim">${txt(w[0],w.length)}`};
+ const ms=b.rounds.flat().filter(m=>m.how!=='bye'),vt=ms.filter(m=>Object.keys(m.votes).length),close=vt.filter(m=>{const[x,y]=tally(m.votes,m);return Math.abs(x-y)<=1}).length,sweep=vt.filter(m=>{const[x,y]=tally(m.votes,m);return!x||!y}).length,c=ms.filter(m=>m.how==='coin').length;
+ return`<section class="st"><h2>Bracket summary</h2><div class="facts">
+ <div class="panel"><span class="dim">Songs went furthest on average</span><b>${top('songR',s=>s.songR.toFixed(1)+' of '+k+' rounds')}</span></div>
+ <div class="panel"><span class="dim">Voted for the winner most</span><b>${top('pickP',s=>pc(s.pickP)+' of their votes')}</span></div>
+ <div class="panel"><span class="dim">Voted for their own songs most</span><b>${top('ownP',s=>pc(s.ownP)+' of their chances')}</span></div>
+ <div class="panel"><span class="dim">Close calls</span><b>${close} of ${ms.length}</b><span class="dim">decided by one vote or tied. ${sweep} unanimous, ${c} coin ${c===1?'flip':'flips'}.</span></div></div>
+ <div class="scroll"><table><thead><tr>${['Player','Best finish','Average song','Matchups won','Votes received','Voted for the winner','Voted for own song','Voted for the champion'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${L.map(s=>`<tr><td>${chip(s.p.id)}</td><td>${s.best===k?'<b class="gold">Winner</b>':fin(s.best)}</td><td>${s.songR==null?'–':s.songR.toFixed(1)+' rounds'}</td><td>${s.mw}–${s.ml}</td><td>${vt.length?s.got:'–'}</td><td>${of(s.pick,s.pickN)}</td><td>${of(s.own,s.ownN)}</td><td>${of(s.ch,s.chN)}</td></tr>`).join('')}</tbody></table></div>
+ <p class="dim sm">Average song is how many of the ${k} rounds each player's songs got through; a bye counts as one. Skipped votes and tiebreaker votes are left out.</p></section>`}
 function vStats(){const L=stats();if(!L.length)return'<h1>Stats</h1><p class="dim">Finish a bracket and the leaderboard starts here.</p>';
- const C=[['wins','Bracket wins',s=>s.wins],['finals','Finals reached',s=>s.finals],['mP','Matchups won',s=>s.mw+'–'+s.ml],['avg','Average run',s=>pc(s.avg)],['ownP','Votes for own song',s=>pc(s.ownP)],['pickP','Backs the winner',s=>pc(s.pickP)],['cP','Coin flips won',s=>s.cw+'–'+s.cl]];
+ const C=[['wins','Bracket wins',s=>s.wins],['finals','Finals reached',s=>s.finals],['mP','Matchups won',s=>s.mw+'–'+s.ml],['avg','Best song, average run',s=>pc(s.avg)],['songP','All songs, average run',s=>pc(s.songP)],['ownP','Votes for own song',s=>pc(s.ownP)],['pickP','Backs the winner',s=>pc(s.pickP)],['cP','Coin flips won',s=>s.cw+'–'+s.cl]];
  L.sort((a,b)=>(b[ui.sort]??-1)-(a[ui.sort]??-1)||b.wins-a.wins||(b.avg??0)-(a.avg??0));
  const ex=(k,hi)=>{const l=L.filter(s=>s[k]!=null);if(!l.length)return'–';const v=(hi?Math.max:Math.min)(...l.map(s=>s[k]));return l.filter(s=>s[k]===v).map(s=>esc(s.p.name)).join(', ')+' <span class="dim" style="font-size:17px">'+(k==='wins'?v:pc(v))+'</span>'};
  return`<h1>Stats</h1><div class="facts">${[['Most bracket wins','wins',1],['Gets furthest on average','avg',1],['Goes out earliest on average','avg',0],['Votes for their own song most','ownP',1],['Votes for their own song least','ownP',0],['Backs the winner most','pickP',1],['Backs the winner least','pickP',0]].map(([l,k,h])=>`<div class="panel"><span class="dim">${l}</span><b>${ex(k,h)}</b></div>`).join('')}</div>
  <div class="scroll"><table><thead><tr><th>Player</th>${C.map(c=>`<th><button data-a="sort" data-v="${c[0]}" aria-pressed="${ui.sort===c[0]}">${c[1]}</button></th>`).join('')}</tr></thead><tbody>${L.map(s=>`<tr><td>${chip(s.p.id)}</td>${C.map(c=>`<td>${c[2](s)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
- <p class="dim sm">Tap a column to sort. Average run is how far a player's best song gets, where 100% is winning the bracket. Skipped votes and tiebreaker votes are left out. ${S.brackets.some(b=>b.sample)?'These numbers include made-up sample brackets.':''}</p>`}
+ <p class="dim sm">Tap a column to sort. Average run is how far songs get, where 100% is winning the bracket. One column follows each player's best song per bracket, the other counts all their songs. Skipped votes and tiebreaker votes are left out. ${S.brackets.some(b=>b.sample)?'These numbers include made-up sample brackets.':''}</p>`}
 
 /* ---------- render ---------- */
 function render(){
