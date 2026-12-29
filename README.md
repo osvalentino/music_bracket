@@ -4,15 +4,19 @@ A bracket for our weekly song battles. Everyone submits songs for a theme, the b
 
 **Site:** https://osvalentino.github.io/music_bracket/
 
-## Status
+## How it works
 
-Prototype. Everything is saved only in the browser you open it in, so friends can't share a bracket yet. The gold bar at the top lets you try it as any player. The players, songs and past brackets it starts with are made up.
+- **Live site:** enter the group code once per device, pick your name, and everyone sees the same bracket update live.
+- **Sample version:** add `#demo` to the address and reload. It uses made-up players and saves only in your browser.
+- **Data:** Firebase (Firestore). The `firebaseConfig` values in `index.html` only identify the project. Access is controlled by the rules in `firestore.rules` and the group code, which is never stored in this repo.
+- **Backups:** Brackets page, then "Download backup". "Restore from a backup" adds back anything missing.
 
-Next: a shared database (Firebase) and a group code, so everyone can submit and vote from their own device.
+To change the group code: in Firebase Authentication, delete the `friends@example.com` user and add it again with a new password.
 
 ## Files
 
 - `index.html`: the whole app (no build step)
+- `firestore.rules`: a copy of the database rules (publish changes in the Firebase console)
 - `.nojekyll`: tells GitHub Pages to serve the files as they are
 
 ## Making changes

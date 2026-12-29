@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Music Bracket</title>
-<meta name="claude:search" content="A dark, clean tournament bracket for songs, played by a group of friends on a call. Players submit songs for a weekly theme, the bracket is drawn so nobody meets their own songs early, and everyone votes on each matchup. Includes byes, seeding swaps, coin flips, tiebreaker voters and player stats. Clickable prototype with sample songs.">
+<meta name="claude:search" content="A dark, clean tournament bracket for songs, played by a group of friends on a call. Players submit songs for a weekly theme, the bracket is drawn so nobody meets their own songs early, and everyone votes on each matchup. Includes byes, seeding swaps, coin flips, tiebreaker voters and player stats.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#1b1c20;--panel:#25262c;--up:#30323a;--line:#3d3f49;--ink:#f3f3f5;--dim:#a9acb8;--gold:#f5c451;--bad:#ff8a80}
@@ -94,6 +94,11 @@ dialog{background:var(--panel);color:var(--ink);border:0;border-radius:18px;padd
 <div id="toast" role="status"></div>
 <script>
 {
+/* Firebase identifies the project with this block. It is not a secret: the database rules and the group code do the protecting. */
+const CFG={apiKey:'AIzaSyCtEVOgKHx_cPD-eju7yBogwHkXBaTEGrI',authDomain:'music-bracket-11e2a.firebaseapp.com',projectId:'music-bracket-11e2a',storageBucket:'music-bracket-11e2a.firebasestorage.app',messagingSenderId:'258148643501',appId:'1:258148643501:web:28bb5408b2e417d40a0c24'};
+const GROUP='friends@example.com', SDK='https://www.gstatic.com/firebasejs/13.5.1/';
+// Live on the real site. Anywhere else, or with #demo at the end of the address, it is the sample version.
+const LIVE=location.hash!=='#demo'&&/(^|\.)github\.io$|^localhost$/.test(location.hostname);
 const $=s=>document.querySelector(s), KEY='music-bracket-proto-1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const COLORS=['#ff6b6b','#4dabf7','#ffd43b','#51cf66','#cc5de8','#ff922b','#22d3c5','#f783ac','#b8c0cc','#b08968'];
@@ -147,7 +152,7 @@ function build(b){
   b.rounds[0].forEach((m,i)=>{m.a=b.slots[2*i];m.b=b.slots[2*i+1];if(m.a==null||m.b==null)settle(b,0,i,m.a??m.b,'bye')});
 }
 function settle(b,r,i,w,how){
-  const m=b.rounds[r][i];m.w=w;m.how=how;delete m.fun;if(how!=='bye')m.skips=[...b.players,...b.late].filter(p=>b.away[p]);
+  const m=b.rounds[r][i];m.w=w;m.how=how;delete m.fun;if(how!=='bye'){m.rec={votes:{...m.votes},tb:{...m.tb}};(b.log||=[]).push(r+'-'+i)}if(how!=='bye')m.skips=[...b.players,...b.late].filter(p=>b.away[p]);
   if(b.rounds[r+1])b.rounds[r+1][i>>1][i%2?'b':'a']=w;else b.status='done';
 }
 const song=(b,x)=>b.songs.find(s=>s.id===x);
@@ -160,7 +165,7 @@ function phase(b,m){
   res.st=m.w?'done':wait.length?'vote':x!==y?'ready':lw.length?'tb':tx!==ty?'ready':'coin';
   res.lead=x!==y?(x>y?m.a:m.b):tx!==ty?(tx>ty?m.a:m.b):null;res.how=x!==y?'votes':'tiebreak';return res;
 }
-const newB=o=>({id:uid(),theme:'',per:3,date:new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),players:[],late:[],away:{},host:null,status:'submit',songs:[],byes:[],slots:null,rounds:null,names:true,live:true,voters:true,...o});
+const newB=o=>({id:uid(),theme:'',per:3,date:new Date().toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}),players:[],late:[],away:{},host:null,status:'submit',songs:[],byes:[],slots:null,rounds:null,log:[],byeVotes:{},ts:Date.now(),names:true,live:true,voters:true,...o});
 
 /* ---------- sample data ---------- */
 function autoVotes(b,m,skip,taste){for(const p of b.players)if(p!==skip&&!m.votes[p]&&!b.away[p]){
@@ -184,10 +189,10 @@ function seed(){
   rnd=old;return{players:P,brackets:out};
 }
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s?.players?.length&&s.brackets)return s}catch{}return null}
-let S=load()||seed();
-const ui={view:'home',bid:null,me:S.players[0].id,draft:{theme:'',per:3,players:[],name:'',song:'',url:'',as:null},swap:null,redo:false,sort:'wins'};
+let S=LIVE?{players:[],brackets:[]}:load()||seed();
+const ui={view:'home',bid:null,me:S.players[0]?.id??null,gate:LIVE?'load':'ok',err:'',draft:{theme:'',per:3,players:[],name:'',song:'',url:'',as:null},swap:null,redo:false,sort:'wins'};
 {const live=S.brackets.find(b=>b.status==='play');if(live){ui.view='b';ui.bid=live.id}}
-const hist={};
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 const pl=id=>S.players.find(p=>p.id===id)||{name:'Unknown',color:'#888'};
 const B=()=>S.brackets.find(b=>b.id===ui.bid);
 const chip=(id,tag)=>`<span class="chip" style="--c:${esc(pl(id).color)}">${esc(pl(id).name)}${typeof tag==='string'&&tag?` (${tag})`:''}</span>`;
@@ -204,14 +209,20 @@ function yt(u){const m=String(u).trim().match(/^(?:https?:\/\/)?(?:www\.|m\.|mus
 function vHome(){return`<div class="row sp"><h1>Brackets</h1><button class="pri" data-a="new">New bracket</button></div>
 <div class="brs">${S.brackets.map(b=>{const f=b.status==='done'&&song(b,b.rounds.at(-1)[0].w);
  return`<button class="br" data-a="open" data-v="${b.id}"><h2>${esc(b.theme)}</h2><span class="dim sm">${esc(b.date)}, ${b.players.length} players, ${b.players.length*b.per} songs${b.sample?' (sample)':''}</span>
- ${f?`<span class="gold">${esc(f.title)}</span>${b.names?chip(f.p):'<span class="dim sm">Submitter hidden</span>'}`:`<span>${{submit:'Taking submissions',seed:'Setting the seeding',play:'In progress'}[b.status]}</span>`}</button>`}).join('')||'<p class="dim">No brackets yet. Start one with New bracket.</p>'}</div>`}
+ ${f?`<span class="gold">${esc(f.title)}</span>${b.names?chip(f.p):'<span class="dim sm">Submitter hidden</span>'}`:`<span>${{submit:'Taking submissions',seed:'Setting the seeding',play:'In progress'}[b.status]}</span>`}</button>`}).join('')||'<p class="dim">No brackets yet. Start one with New bracket.</p>'}</div>
+${LIVE?'<div class="row"><button data-a="backup">Download backup</button><button data-a="restore">Restore from a backup</button></div>':''}`}
+function vGate(){const g=ui.gate;
+ if(g==='load')return'<h1>Music Bracket</h1><p class="dim" role="status">Connecting…</p>';
+ if(g==='err')return`<h1>Can't connect</h1><p>${esc(ui.err)}</p><div class="row"><button class="pri" data-a="reload">Try again</button><button data-a="signout">Enter the group code again</button></div>`;
+ if(g==='code')return`<h1>Music Bracket</h1><form class="panel st" data-f="code" style="max-width:440px"><label class="f">Group code<input id="code" type="password" autocomplete="current-password" autocapitalize="none" required></label>${ui.err?`<p class="bad" role="alert">${esc(ui.err)}</p>`:''}<button class="pri" ${ui.busy?'disabled':''}>${ui.busy?'Checking…':'Enter'}</button><p class="dim sm">Ask whoever set this up. You only enter it once on this device.</p></form>`;
+ return`<h1>Who are you?</h1>${S.players.length?`<div class="pick">${S.players.map(p=>`<button data-a="iam" data-v="${p.id}" style="--c:${esc(p.color)}">${esc(p.name)}</button>`).join('')}</div>`:''}<form class="panel st" data-f="me" style="max-width:440px"><label class="f">${S.players.length?"Not on the list? Add your name":'Your name'}<input id="myname" data-d="name" maxlength="24" value="${esc(ui.draft.name)}"></label><button class="pri">Continue</button></form>`}
 
 function preview(n){if(n<2)return'Pick at least two players.';const s=sizeFor(n),y=s-n;return`${n} songs, a ${s}-slot bracket, ${n-1} matchups, ${y?y+(y===1?' bye':' byes'):'no byes'}.${y>=n?'':y>s/4?' That is a lot of byes, so changing the song count may play better.':''}`}
 function vNew(){const d=ui.draft;return`<h1>New bracket</h1><div class="two"><div class="panel st">
 <label class="f">Theme<input id="theme" data-d="theme" maxlength="80" placeholder="Songs a robot would listen to" value="${esc(d.theme)}"></label>
 <div class="st" style="gap:6px"><b>Songs per player</b><div class="step"><button data-a="per" data-v="-1" aria-label="Fewer songs">−</button><output>${d.per}</output><button data-a="per" data-v="1" aria-label="More songs">+</button></div></div>
 <p class="gold" aria-live="polite">${preview(d.players.length*d.per)}</p></div>
-<div class="panel st"><b>Who's playing?</b><div class="pick">${S.players.map(p=>`<button data-a="who" data-v="${p.id}" aria-pressed="${d.players.includes(p.id)}" style="--c:${p.color}">${esc(p.name)}</button>`).join('')}</div>
+<div class="panel st"><b>Who's playing?</b><div class="pick">${S.players.map(p=>`<button data-a="who" data-v="${p.id}" aria-pressed="${d.players.includes(p.id)}" style="--c:${esc(p.color)}">${esc(p.name)}</button>`).join('')}</div>
 <form class="row" data-f="addp" style="flex-wrap:nowrap"><input id="np" data-d="name" maxlength="24" aria-label="New player name" placeholder="New player" value="${esc(d.name)}"><button>Add</button></form></div></div>
 <div class="row"><button class="pri" data-a="create">Open submissions</button><button data-a="home">Cancel</button></div>`}
 
@@ -219,7 +230,7 @@ const head=b=>`<div class="st" style="gap:8px"><h1>${esc(b.theme)}</h1><div clas
 const isHost=b=>ui.me===b.host;
 function toggles(b){const h=isHost(b),t=(k,l)=>`<label class="sw"><input type="checkbox" data-t="${k}" id="t-${k}" ${b[k]?'checked':''} ${h?'':'disabled'}>${l}</label>`;
  return`<div class="panel"><h3>What everyone sees</h3>${t('names','Who submitted each song')}${t('live','Votes as they come in')}${t('voters','Who voted for what')}
- ${h?`<label class="f sm" style="margin-top:8px">Pass hosting to<select id="hostsel" data-s="host">${[...b.players,...b.late].map(p=>`<option value="${p}" ${p===b.host?'selected':''}>${esc(pl(p).name)}</option>`).join('')}</select></label>`:'<p class="dim sm">The host controls these.</p>'}</div>`}
+ ${h?`<label class="f sm" style="margin-top:8px">Pass hosting to<select id="hostsel" data-s="host">${[...new Set([b.host,...b.players,...b.late])].map(p=>`<option value="${p}" ${p===b.host?'selected':''}>${esc(pl(p).name)}</option>`).join('')}</select></label>${LIVE?'<button data-a="del" style="margin-top:14px">Delete this bracket</button>':''}`:`<p class="dim sm">The host controls these.</p>${LIVE&&(b.players.includes(ui.me)||b.late.includes(ui.me))?'<button data-a="takehost" style="margin-top:8px">Take over as host</button>':''}`}</div>`}
 
 function vSubmit(b){const h=isHost(b),inn=b.players.includes(ui.me),as=h&&b.players.includes(ui.draft.as)?ui.draft.as:ui.me,mine=b.songs.filter(s=>s.p===as).length,full=mine>=b.per,left=b.players.filter(p=>b.songs.filter(s=>s.p===p).length<b.per);
 return`${head(b)}<div class="two"><div class="panel st">${!inn?`<h2>Join this bracket</h2><p>You'll submit ${b.per} ${b.per===1?'song':'songs'} like everyone else.</p><button class="pri" data-a="joinp">Join as ${esc(pl(ui.me).name)}</button>`:
@@ -227,7 +238,7 @@ return`${head(b)}<div class="two"><div class="panel st">${!inn?`<h2>Join this br
 <p class="dim">${mine} of ${b.per} submitted for ${esc(pl(as).name)}</p>
 <form class="st" data-f="song"><label class="f">Song and artist<input id="sg" data-d="song" maxlength="120" value="${esc(ui.draft.song)}" ${full?'disabled':''}></label><label class="f">YouTube link (optional)<input id="ur" data-d="url" inputmode="url" value="${esc(ui.draft.url)}" placeholder="https://youtu.be/…" ${full?'disabled':''}></label><button class="pri" ${full?'disabled':''}>Submit song</button></form>`}</div>
 <div class="panel"><h2>Submitted (${b.songs.length} of ${b.players.length*b.per})</h2>${b.songs.map(s=>`<div class="item"><div>${esc(s.title)}<br>${b.names?chip(s.p):s.p===ui.me?chip(s.p,'only you see this'):'<span class="dim sm">Submitter hidden</span>'}</div>${s.url?`<a class="btn" target="_blank" rel="noopener" href="${esc(s.url)}">Open in YouTube</a>`:''}${h||s.p===ui.me?`<button data-a="rm" data-v="${s.id}" aria-label="Remove ${esc(s.title)}">Remove</button>`:''}</div>`).join('')||'<p class="dim" style="padding-top:10px">Nothing yet. Songs show up here for everyone, so you can avoid duplicates.</p>'}</div></div>
-${h?`<div class="row"><button class="pri" data-a="toseed" ${left.length?'disabled':''}>Close submissions</button>${left.length?`<span class="dim">Waiting on ${left.map(p=>esc(pl(p).name)).join(', ')}</span>`:''}</div>`:''}${toggles(b)}`}
+${h?`<div class="row"><button class="pri" data-a="toseed" ${left.length?'disabled':''}>Close submissions</button>${left.length?`<span class="dim">Waiting on ${left.map(p=>esc(pl(p).name)).join(', ')}</span>`:''}</div>${left.length&&b.players.length>2?`<div class="row">${left.filter(p=>p!==b.host).map(p=>`<button data-a="kick" data-v="${p}">Remove ${esc(pl(p).name)}</button>`).join('')}</div>`:''}`:''}${toggles(b)}`}
 
 function vSeed(b){const h=isHost(b),need=sizeFor(b.songs.length)-b.songs.length;
 const me=ui.me,inn=b.players.includes(me)||b.late.includes(me),V=b.byeVotes||={};
@@ -271,7 +282,7 @@ if(c){const m=b.rounds[c[0]][c[1]],p=phase(b,m),all=[...b.players,...b.late],tie
  ${!inn?`<button class="pri" data-a="late" data-v="${ui.me}">Join late as ${esc(pl(ui.me).name)}</button><p class="dim sm">Late friends can vote every time, but it only counts when there's a tie.</p>`:''}</div></div>`}
 else{const f=b.rounds.at(-1)[0],s=song(b,f.w);top=`<div class="champ"><h2 style="font-size:32px">${esc(s.title)}</h2><p><b>${b.names?esc(pl(s.p).name)+' wins':'Wins'} the bracket ${HOW[f.how]}, ${score(b,f)}</b></p></div>`}
 const fresh=!b.rounds.flat().some(m=>Object.keys(m.votes).length||m.w&&m.how!=='bye');
-return`${head(b)}${top}${c?'':vSummary(b)}<div class="st"><div class="row sp"><h2>Bracket</h2>${h?`<div class="row">${fresh?'<button data-a="reseed">Edit seeding</button>':''}<button data-a="undo" ${hist[b.id]?.length?'':'disabled'}>Undo last result</button></div>`:''}</div><p class="dim sm">Tap a finished matchup to see its votes.</p>
+return`${head(b)}${top}${c?'':vSummary(b)}<div class="st"><div class="row sp"><h2>Bracket</h2>${h?`<div class="row">${fresh?'<button data-a="reseed">Edit seeding</button>':''}<button data-a="undo" ${b.log?.length?'':'disabled'}>Undo last result</button></div>`:''}</div><p class="dim sm">Tap a finished matchup to see its votes.</p>
 <div class="bk" id="bk">${b.rounds.map((R,r)=>`<div class="col"><h3>${roundName(r+1,k)}</h3><div class="ms">${R.map((m,i)=>`<div class="w"><button class="mt ${c&&c[0]===r&&c[1]===i?'now':''}" data-a="det" data-v="${r}-${i}">${['a','b'].map(z=>{const x=m[z];return`<div class="ln ${m.w&&m.how!=='bye'?(m.w===x?'v':'l'):''}" style="--c:${col(b,x)}"><span>${x?title(b,x):m.how==='bye'?'<i class="dim">Bye</i>':'&nbsp;'}</span>${m.w&&m.how!=='bye'?tally(m.votes,m)[z==='a'?0:1]:''}</div>`}).join('')}</button></div>`).join('')}</div></div>`).join('')}</div></div>${toggles(b)}`}
 
 /* ---------- stats ---------- */
@@ -312,20 +323,109 @@ function vStats(){const L=stats();if(!L.length)return'<h1>Stats</h1><p class="di
  <p class="dim sm">Tap a column to sort. Average run is how far songs get, where 100% is winning the bracket. One column follows each player's best song per bracket, the other counts all their songs. Skipped votes and tiebreaker votes are left out. ${S.brackets.some(b=>b.sample)?'These numbers include made-up sample brackets.':''}</p>`}
 
 /* ---------- render ---------- */
-function render(){
- const f=document.activeElement,key=f?.id?'#'+f.id:f?.dataset?.a?`[data-a="${f.dataset.a}"]${f.dataset.v?`[data-v="${f.dataset.v}"]`:''}`:null,sx=$('#bk')?.scrollLeft;
- const b=B();if(ui.view==='b'&&!b)ui.view='home';
- $('#nav').innerHTML=[['home','Brackets'],['stats','Stats']].map(([v,l])=>`<button data-a="${v}" aria-current="${ui.view===v}">${l}</button>`).join('');
- const act=b&&ui.view==='b'?(b.status==='submit'?'<button data-a="fill">Fill in sample songs</button>':b.status==='play'||b.status==='seed'&&!b.slots?'<button data-a="cast">Cast votes for the others</button>':''):'';
- $('#proto').innerHTML=`<div class="wrap"><label>Prototype: try it as <select id="me" data-s="me">${S.players.map(p=>`<option value="${p.id}" ${p.id===ui.me?'selected':''}>${esc(p.name)}${b&&ui.view==='b'?(p.id===b.host?' (host)':b.players.includes(p.id)?'':b.late.includes(p.id)?' (tiebreaker)':' (not in yet)'):''}</option>`).join('')}</select></label>${act}<button data-a="reset">Start over</button></div>`;
- $('#app').innerHTML=ui.view==='home'?vHome():ui.view==='new'?vNew():ui.view==='stats'?vStats():{submit:vSubmit,seed:vSeed,play:vPlay,done:vPlay}[b.status](b);
- if(sx&&$('#bk'))$('#bk').scrollLeft=sx;
- if(key)try{$(key)?.focus({preventScroll:true})}catch{}
- try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}
+// Updates the page in place, so typing, scrolling and half-finished taps survive other people's changes.
+function morph(a,b){
+ const A=[...a.childNodes],Z=[...b.childNodes];
+ Z.forEach((n,i)=>{const o=A[i];
+  if(!o)return a.append(n);
+  if(o.nodeType!==n.nodeType||o.nodeName!==n.nodeName||(o.id||'')!==(n.id||''))return o.replaceWith(n);
+  if(o.nodeType!==1){if(o.nodeValue!==n.nodeValue)o.nodeValue=n.nodeValue;return}
+  for(const t of [...o.attributes])if(!n.hasAttribute(t.name))o.removeAttribute(t.name);
+  for(const t of n.attributes)if(o.getAttribute(t.name)!==t.value)o.setAttribute(t.name,t.value);
+  morph(o,n);
+  if(o.nodeName==='INPUT'){if(o.type==='checkbox')o.checked=n.hasAttribute('checked');else if(o.id!=='code'&&o.value!==n.value)o.value=n.value}
+  if(o.nodeName==='SELECT'&&o.value!==n.value)o.value=n.value});
+ A.slice(Z.length).forEach(n=>n.remove());
 }
+const paint=(el,html)=>{const t=document.createElement('template');t.innerHTML=html;morph(el,t.content)};
+function render(){
+ if(drag?.on)return;
+ const f=document.activeElement,key=f?.id?'#'+f.id:f?.dataset?.a?`[data-a="${f.dataset.a}"]${f.dataset.v?`[data-v="${f.dataset.v}"]`:''}`:null;
+ const b=B(),ok=ui.gate==='ok';if(ui.view==='b'&&!b)ui.view='home';
+ paint($('#nav'),!ok?'':[['home','Brackets'],['stats','Stats']].map(([v,l])=>`<button data-a="${v}" aria-current="${ui.view===v}">${l}</button>`).join('')+(LIVE?`<button data-a="account">${chip(ui.me)}</button>`:''));
+ if(LIVE)paint($('#proto'),navigator.onLine?'':'<div class="wrap">You are offline. Changes will be sent when you reconnect.</div>');
+ else{const act=b&&ui.view==='b'?(b.status==='submit'?'<button data-a="fill">Fill in sample songs</button>':b.status==='play'||b.status==='seed'&&!b.slots?'<button data-a="cast">Cast votes for the others</button>':''):'';
+ paint($('#proto'),`<div class="wrap"><label>Prototype: try it as <select id="me" data-s="me">${S.players.map(p=>`<option value="${p.id}" ${p.id===ui.me?'selected':''}>${esc(p.name)}${b&&ui.view==='b'?(p.id===b.host?' (host)':b.players.includes(p.id)?'':b.late.includes(p.id)?' (tiebreaker)':' (not in yet)'):''}</option>`).join('')}</select></label>${act}<button data-a="reset">Start over</button></div>`)}
+ paint($('#app'),!ok?vGate():ui.view==='home'?vHome():ui.view==='new'?vNew():ui.view==='stats'?vStats():{submit:vSubmit,seed:vSeed,play:vPlay,done:vPlay}[b.status](b));
+ if(key&&(document.activeElement===document.body||!document.activeElement))try{$(key)?.focus({preventScroll:true})}catch{}
+}
+
+/* ---------- shared database ----------
+   One document per player and one per bracket. A change writes only the fields it touched,
+   so people voting or submitting at the same moment never overwrite each other. */
+let fb=null,unsub=[];const shadow={},DEL=Symbol();
+const isMap=x=>x!==null&&typeof x==='object'&&!Array.isArray(x), okId=x=>typeof x==='string'&&/^[\w-]{1,40}$/.test(x);
+const keep=o=>Object.fromEntries(Object.entries(isMap(o)?o:{}).filter(([k])=>okId(k)));
+function toDoc(b){
+ b.po||={};const at=p=>b.po[p]??=Date.now()+Math.random();
+ const d={theme:b.theme,per:b.per,date:b.date,ts:b.ts,host:b.host,status:b.status,names:b.names,live:b.live,voters:b.voters,away:b.away,byes:b.byes,byeVotes:b.byeVotes||{},log:b.log||[],
+  players:Object.fromEntries(b.players.map(p=>[p,at(p)])),late:Object.fromEntries(b.late.map(p=>[p,at(p)])),
+  songs:Object.fromEntries(b.songs.map(s=>[s.id,{p:s.p,title:s.title,url:s.url,o:s.o??=Date.now()+Math.random()}]))};
+ if(b.slots)d.slots=b.slots;
+ if(b.rounds){d.matches={};b.rounds.forEach((R,r)=>R.forEach((m,i)=>d.matches[r+'-'+i]=m))}
+ return JSON.parse(JSON.stringify(d));
+}
+function fromDoc(id,raw){
+ const d=JSON.parse(JSON.stringify(raw)),ord=o=>Object.keys(keep(o)).sort((x,y)=>o[x]-o[y]||(x<y?-1:1)),ids=o=>Object.fromEntries(Object.entries(keep(o)).filter(([,v])=>okId(v))),one=x=>okId(x)?x:null;
+ const songs=Object.entries(keep(d.songs)).filter(([,s])=>isMap(s)&&okId(s.p)).map(([k,s])=>({id:k,p:s.p,title:String(s.title??''),url:yt(s.url||'')?.url||'',o:+s.o||0})).sort((x,y)=>x.o-y.o||(x.id<y.id?-1:1)),has=x=>songs.some(s=>s.id===x);
+ const players=ord(d.players),b=newB({id,theme:String(d.theme??''),per:Math.min(8,Math.max(1,+d.per||1)),date:String(d.date??''),ts:+d.ts||0,host:one(d.host),status:d.status,names:d.names!==false,live:d.live!==false,voters:d.voters!==false,
+  players,late:ord(d.late).filter(p=>!players.includes(p)),po:{...keep(d.late),...keep(d.players)},away:keep(d.away),songs,byes:(d.byes||[]).filter(has),log:(d.log||[]).filter(x=>/^\d+-\d+$/.test(x)),
+  byeVotes:Object.fromEntries(Object.entries(keep(d.byeVotes)).map(([k,v])=>[k,(Array.isArray(v)?v:[]).filter(has)]))});
+ if(Array.isArray(d.slots)&&Number.isInteger(Math.log2(d.slots.length))&&songs.every(s=>d.slots.includes(s.id)))b.slots=d.slots.map(x=>has(x)?x:null);
+ if(b.slots&&d.matches){const k=Math.log2(b.slots.length);b.rounds=[];
+  for(let r=0;r<k;r++)b.rounds.push(Array.from({length:2**(k-r-1)},(_,i)=>{const m=d.matches[r+'-'+i]||{},w=one(m.w),rec=w&&isMap(m.rec)?{votes:ids(m.rec.votes),tb:ids(m.rec.tb)}:null;
+   const o={a:one(m.a),b:one(m.b),w,how:w?(HOW[m.how]?m.how:'host'):null,votes:rec?{...rec.votes}:ids(m.votes),tb:rec?{...rec.tb}:ids(m.tb),skips:(m.skips||[]).filter(okId)};
+   if(rec)o.rec=rec;else if(isMap(m.fun))o.fun=ids(m.fun);return o}))}
+ if(!['submit','seed','play','done'].includes(b.status)||/play|done/.test(b.status)&&!b.rounds)b.status='submit';
+ return b;
+}
+const cleanP=(id,d)=>({id,name:String(d.name||'?').slice(0,24),color:/^(#[0-9a-f]{3,8}|hsl\([\d .%]+\))$/i.test(d.color)?d.color:'#b8c0cc'});
+function diff(o,n,p=[],out=[]){
+ for(const k of new Set([...Object.keys(o),...Object.keys(n)])){const a=o[k],b=n[k],q=[...p,k];
+  if(b===undefined){if(a!==undefined)out.push([q,DEL])}
+  else if(isMap(b)&&(Object.keys(b).length||isMap(a)))diff(isMap(a)?a:{},b,q,out);
+  else if(JSON.stringify(a)!==JSON.stringify(b))out.push([q,b])}
+ return out;
+}
+function push(col,id,d){
+ const key=col+'/'+id,old=shadow[key],ref=fb.f.doc(fb.db,col,id);let job;
+ if(!old)job=fb.f.setDoc(ref,d);
+ else{const ch=diff(old,d);if(!ch.length)return;job=fb.f.updateDoc(ref,...ch.flatMap(([q,v])=>[new fb.f.FieldPath(...q),v===DEL?fb.f.deleteField():v]))}
+ shadow[key]=d;job.catch(e=>{console.error(e);toast(e.code==='not-found'?'That bracket was deleted.':"That didn't save. Check your connection and try again.")});
+}
+function commit(){
+ if(!LIVE)return store.set(KEY,JSON.stringify(S));
+ if(!fb||ui.gate==='code')return;
+ S.players.forEach(p=>push('players',p.id,{name:p.name,color:p.color}));S.brackets.forEach(b=>push('brackets',b.id,toDoc(b)));
+}
+async function connect(){
+ try{const[a,u,f]=await Promise.all(['app','auth','firestore'].map(n=>import(SDK+'firebase-'+n+'.js')));
+  const app=a.initializeApp(CFG);fb={u,f,auth:u.getAuth(app),db:f.getFirestore(app)};
+  u.onAuthStateChanged(fb.auth,x=>{unsub.forEach(q=>q());unsub=[];if(x?.email===GROUP)listen();else{ui.gate='code';render()}});
+ }catch(e){console.error(e);ui.gate='err';ui.err='The page could not load Firebase. Check your internet connection, or turn off an ad blocker for this site.';render()}
+}
+function listen(){
+ ui.gate='load';ui.err='';render();const got={};
+ const on=(col,use)=>unsub.push(fb.f.onSnapshot(fb.f.collection(fb.db,col),{includeMetadataChanges:true},q=>{
+  if(!got[col]&&q.metadata.fromCache)return;
+  if(got[col]&&!q.docChanges().length)return;
+  got[col]=true;for(const k in shadow)if(k.startsWith(col+'/'))delete shadow[k];use(q.docs.filter(d=>okId(d.id)));
+  if(!(got.players&&got.brackets))return;
+  if(ui.gate!=='ok'){const me=store.get('mb-me');if(S.players.some(p=>p.id===me)){ui.me=me;enter()}else{ui.gate='name'}}
+  else if(!S.players.some(p=>p.id===ui.me))ui.gate='name';
+  render()},e=>{console.error(e);ui.gate='err';ui.err=e.code==='permission-denied'?'The database refused this login. The rules in Firebase may not be published yet, or the email in them may not match friends@example.com.':'The connection to the database was lost.';render()}));
+ on('players',ds=>{S.players=ds.map(d=>{const p=cleanP(d.id,d.data());shadow['players/'+p.id]={name:p.name,color:p.color};return p}).sort((x,y)=>x.name.localeCompare(y.name))});
+ on('brackets',ds=>{const was=B();S.brackets=ds.map(d=>{const b=fromDoc(d.id,d.data());shadow['brackets/'+b.id]=toDoc(b);return b}).sort((x,y)=>y.ts-x.ts);
+  const now=B();if(was&&now&&ui.view==='b'&&now.rounds&&now.log.length===was.log.length+1){const[r,i]=now.log.at(-1).split('-'),m=now.rounds[r]?.[i];if(m?.w)m.how==='coin'?showFlip(now,m):say(now,m)}});
+}
+function enter(){ui.gate='ok';store.set('mb-me',ui.me);const b=S.brackets.find(b=>b.status!=='done');if(b&&!B()){ui.bid=b.id;ui.view='b'}}
 const dlg=$('#dlg');let flipping=false;dlg.addEventListener('cancel',e=>{if(flipping)e.preventDefault()});
 const show=h=>{dlg.innerHTML=h;if(!dlg.open)dlg.showModal()};
-function decide(b,w,how){const[r,i]=cur(b);(hist[b.id]||=[]).push(JSON.stringify(b));settle(b,r,i,w,how);const m=b.rounds[r][i];toast(`“${song(b,w).title}” wins ${score(b,m)} ${HOW[how]}`)}
+const say=(b,m)=>toast(`“${song(b,m.w)?.title}” wins ${score(b,m)} ${HOW[m.how]}`);
+function decide(b,w,how){const[r,i]=cur(b);settle(b,r,i,w,how);if(how!=='coin')say(b,b.rounds[r][i])}
+function showFlip(b,m){if(flipping||dlg.open)return;flipping=true;
+  show(`<div class="st" style="text-align:center"><h2>Coin flip</h2><p>A is “${title(b,m.a)}”<br>B is “${title(b,m.b)}”</p><div class="coin">${m.w===m.a?'A':'B'}</div><h2 id="fr" aria-live="polite">&nbsp;</h2><button class="pri" id="fc" data-a="close" disabled>Continue</button></div>`);
+  const t=song(b,m.w).title;setTimeout(()=>{$('#fr').textContent=`“${t}” moves on`;$('#fc').disabled=false;flipping=false},matchMedia('(prefers-reduced-motion:reduce)').matches?0:1450)}
 function swapSlots(i,v){const b=B(),u=[...b.slots];if(i===v)return;[u[i],u[v]]=[u[v],u[i]];
  if(u[i]==null&&u[i^1]==null||u[v]==null&&u[v^1]==null)return toast('That would leave a matchup with no songs.');
  b.slots=u;b.byes=u.filter((x,j)=>x&&u[j^1]==null)}
@@ -335,7 +435,7 @@ const A={
  per:v=>{ui.draft.per=Math.min(8,Math.max(1,ui.draft.per+ +v))},
  who:v=>{const p=ui.draft.players;p.includes(v)?p.splice(p.indexOf(v),1):p.push(v)},
  create:()=>{const d=ui.draft;if(!d.theme.trim())return toast('Give the bracket a theme first.');if(d.players.length<2)return toast('Pick at least two players.');
-  const b=newB({theme:d.theme.trim(),per:d.per,players:[...d.players],host:d.players.includes(ui.me)?ui.me:d.players[0]});S.brackets.unshift(b);ui.me=b.host;ui.bid=b.id;d.theme='';d.players=[];go('b');return 1},
+  const b=newB({theme:d.theme.trim(),per:d.per,players:[...d.players],host:LIVE||d.players.includes(ui.me)?ui.me:d.players[0]});S.brackets.unshift(b);ui.me=b.host;ui.bid=b.id;d.theme='';d.players=[];go('b');return 1},
  joinp:()=>{B().players.push(ui.me)},rm:v=>{const b=B();b.songs=b.songs.filter(s=>s.id!==v)},
  fill:()=>{const b=B(),u=new Set(b.songs.map(s=>s.title.split(' – ')[0]));b.players.forEach(p=>{while(b.songs.filter(s=>s.p===p).length<b.per)b.songs.push(sampleSong(b,p,u))})},
  toseed:()=>{const b=B();b.status='seed';b.byes=[];b.byeVotes={};b.slots=sizeFor(b.songs.length)===b.songs.length?draw(b.songs,[]):null;go('b');return 1},
@@ -343,28 +443,44 @@ const A={
  bye:v=>{const b=B(),n=sizeFor(b.songs.length)-b.songs.length,i=b.byes.indexOf(v);if(i>=0)b.byes.splice(i,1);else if(b.byes.length<n)b.byes.push(v);else toast(`Only ${n} ${n===1?'bye':'byes'} in this bracket. Tap a chosen song to free one up.`)},
  draw:()=>{const b=B();b.slots=draw(b.songs,[...b.byes]);ui.swap=null},redobye:()=>{B().slots=null},
  swap:v=>{v=+v;const i=ui.swap;if(i==null){ui.swap=v;return}ui.swap=null;swapSlots(i,v)},
- start:()=>{const b=B();b.status='play';build(b);hist[b.id]=[];go('b');return 1},
- reseed:()=>{const b=B();b.status='seed';b.rounds=null},
- vote:v=>{const b=B(),m=b.rounds[cur(b)[0]][cur(b)[1]],me=ui.me;delete b.away[me];(b.players.includes(me)?m.votes:tieStage(phase(b,m))?m.tb:(m.fun||={}))[me]=v},
+ start:()=>{const b=B();b.status='play';b.log=[];b.away={};build(b);go('b');return 1},
+ reseed:()=>{const b=B();b.status='seed';b.rounds=null;b.log=[]},
+ vote:v=>{const b=B(),c=cur(b);if(!c)return;const m=b.rounds[c[0]][c[1]],me=ui.me;if(v!==m.a&&v!==m.b)return;delete b.away[me];(b.players.includes(me)?m.votes:tieStage(phase(b,m))?m.tb:(m.fun||={}))[me]=v},
  skip:v=>{B().away[v]=1},back:v=>{delete B().away[v]},
  late:v=>{const b=B();if(!b.late.includes(v)&&!b.players.includes(v))b.late.push(v)},
  cast:()=>{const b=B();if(b.status==='seed'){const n=sizeFor(b.songs.length)-b.songs.length;[...b.players,...b.late].forEach(p=>{if(p!==ui.me)(b.byeVotes||={})[p]=shuf(b.songs).sort((x,y)=>(y.p===p)-(x.p===p)).slice(0,Math.min(n,2)).map(s=>s.id)});return}const c=cur(b);if(!c)return;const m=b.rounds[c[0]][c[1]];if(phase(b,m).st==='tb')b.late.forEach(p=>{if(p!==ui.me&&!b.away[p])m.tb[p]||=rnd()<.5?m.a:m.b});else{autoVotes(b,m,ui.me);if(!tieStage(phase(b,m)))b.late.forEach(p=>{if(p!==ui.me&&!b.away[p])(m.fun||={})[p]||=rnd()<.5?m.a:m.b})}},
  ok:()=>{const b=B(),c=cur(b),h=phase(b,b.rounds[c[0]][c[1]]);if(h.st==='ready')decide(b,h.lead,h.how)},
  pickw:()=>{const b=B(),c=cur(b),m=b.rounds[c[0]][c[1]];show(`<div class="st"><h2>Pick the winner</h2><p>This ends the matchup now and is saved as a host decision. Votes already cast are kept.</p><button class="pri" data-a="hand" data-v="${m.a}">${title(b,m.a)}</button><button class="pri" data-a="hand" data-v="${m.b}">${title(b,m.b)}</button><button data-a="close">Cancel</button></div>`);return 1},
- hand:v=>{dlg.close();decide(B(),v,'host')},
+ hand:v=>{dlg.close();const b=B(),c=cur(b),m=c&&b.rounds[c[0]][c[1]];if(m&&(v===m.a||v===m.b))decide(b,v,'host');else toast('That matchup is already over.')},
  byevote:v=>{const b=B(),n=sizeFor(b.songs.length)-b.songs.length,l=(b.byeVotes||={})[ui.me]||=[],i=l.indexOf(v);if(i>=0)l.splice(i,1);else if(l.length<n)l.push(v);else if(n===1)l[0]=v;else toast(`You can vote for up to ${n} songs. Tap one of yours to take it back.`)},
- flip:()=>{const b=B(),c=cur(b),m=b.rounds[c[0]][c[1]],w=Math.random()<.5?m.a:m.b;if(flipping)return 1;flipping=true;
-  show(`<div class="st" style="text-align:center"><h2>Coin flip</h2><p>A is “${title(b,m.a)}”<br>B is “${title(b,m.b)}”</p><div class="coin">${w===m.a?'A':'B'}</div><h2 id="fr" aria-live="polite">&nbsp;</h2><button class="pri" id="fc" data-a="close" disabled>Continue</button></div>`);
-  setTimeout(()=>{$('#fr').textContent=`“${song(b,w).title}” moves on`;$('#fc').disabled=false;flipping=false;decide(b,w,'coin');render()},matchMedia('(prefers-reduced-motion:reduce)').matches?0:1450);return 1},
- undo:()=>{const b=B(),j=hist[b.id]?.pop();if(j){S.brackets[S.brackets.indexOf(b)]=JSON.parse(j);toast('Last result undone')}},
+ flip:()=>{const b=B(),c=cur(b);if(!c||flipping)return 1;const m=b.rounds[c[0]][c[1]];if(phase(b,m).st!=='coin')return;decide(b,Math.random()<.5?m.a:m.b,'coin');showFlip(b,m)},
+ undo:()=>{const b=B(),l=b.log?.pop();if(!l)return;const[r,i]=l.split('-').map(Number),m=b.rounds[r][i],n=b.rounds[r+1]?.[i>>1];m.w=m.how=null;m.skips=[];delete m.rec;
+  if(n){n[i%2?'b':'a']=null;n.votes={};n.tb={};delete n.fun}b.status='play';toast('Last result undone')},
+ kick:v=>{const b=B();b.players=b.players.filter(p=>p!==v);b.songs=b.songs.filter(s=>s.p!==v);delete b.byeVotes?.[v]},
+ takehost:()=>{show('<div class="st"><h2>Take over as host?</h2><p>You get the host controls, and the current host loses them.</p><div class="row"><button class="pri" data-a="takehost2">Take over</button><button data-a="close">Cancel</button></div></div>');return 1},
+ takehost2:()=>{dlg.close();B().host=ui.me},
+ del:()=>{show(`<div class="st"><h2>Delete “${esc(B().theme)}”?</h2><p>This removes it for everyone, with its songs, votes and stats. It can't be undone.</p><div class="row"><button class="pri" data-a="del2">Delete bracket</button><button data-a="close">Keep it</button></div></div>`);return 1},
+ del2:()=>{dlg.close();const b=B();S.brackets=S.brackets.filter(x=>x!==b);delete shadow['brackets/'+b.id];fb.f.deleteDoc(fb.f.doc(fb.db,'brackets',b.id)).catch(()=>toast("That didn't delete. Try again."));go('home');return 1},
+ iam:v=>{ui.me=v;ui.draft.as=null;if(dlg.open)dlg.close();enter()},
+ account:()=>{show(`<div class="st"><h2>You're playing as ${esc(pl(ui.me).name)}</h2><form class="st" data-f="rename"><label class="f">Change your name<input id="rn" maxlength="24" value="${esc(pl(ui.me).name)}"></label><button>Save name</button></form><div class="row"><button data-a="switch">I'm someone else</button><button data-a="signout">Sign out</button><button class="pri" data-a="close">Done</button></div></div>`);return 1},
+ switch:()=>{dlg.close();ui.gate='name';ui.draft.name=''},
+ signout:()=>{if(dlg.open)dlg.close();ui.err='';fb?fb.u.signOut(fb.auth).then(()=>{ui.gate='code';render()}):location.reload();return 1},
+ reload:()=>{location.reload();return 1},
+ backup:()=>{const o={app:'music-bracket',v:1,players:Object.fromEntries(S.players.map(p=>[p.id,{name:p.name,color:p.color}])),brackets:Object.fromEntries(S.brackets.map(b=>[b.id,toDoc(b)]))},a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='music-bracket-backup-'+new Date().toLocaleDateString('en-CA')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),9000);return 1},
+ restore:()=>{show('<div class="st"><h2>Restore from a backup</h2><p>This adds brackets from the file that are missing here. It never changes or removes the ones you have.</p><label class="f">Backup file<input id="bf" type="file" accept=".json,application/json"></label><button data-a="close">Cancel</button></div>');return 1},
  det:v=>{const b=B(),[r,i]=v.split('-'),m=b.rounds[r][i];if(!m.w)return 1;
   const line=(l,o,x)=>{const w=Object.keys(o).filter(p=>o[p]===x);return w.length?`<p class="row sm">${l}${w.map(chip).join('')}</p>`:''};
   show(`<div class="st"><h2>${roundName(+r+1,b.rounds.length)}</h2>${[m.a,m.b].filter(Boolean).map(x=>`<div class="panel" style="background:var(--up)"><h3 class="${x===m.w?'gold':''}">${title(b,x)}</h3>${m.how==='bye'?'':`<p>${tally(m.votes,m)[x===m.a?0:1]} votes</p>`}${b.voters?line('',m.votes,x)+line('Tiebreakers: ',m.tb,x):''}</div>`).join('')}<p>Won ${HOW[m.how]}.</p>${b.voters&&m.skips.length?`<p class="row sm dim">Skipped: ${m.skips.map(chip).join('')}</p>`:''}<button class="pri" data-a="close">Close</button></div>`);return 1},
  close:()=>{dlg.close();return 1},
  reset:()=>{show('<div class="st"><h2>Start over?</h2><p>This brings back the sample data and removes anything you entered in the prototype.</p><div class="row"><button class="pri" data-a="reset2">Start over</button><button data-a="close">Keep it</button></div></div>');return 1},
- reset2:()=>{dlg.close();S=seed();ui.me=S.players[0].id;ui.bid=S.brackets[0].id;for(const k in hist)delete hist[k];go('b');return 1}
+ reset2:()=>{dlg.close();S=seed();ui.me=S.players[0].id;ui.bid=S.brackets[0].id;go('b');return 1}
 };
-document.addEventListener('click',e=>{if(noClick){noClick=false;return}const t=e.target.closest('[data-a]');if(!t||t.disabled)return;if(!A[t.dataset.a](t.dataset.v))render()});
+// If someone else's change swaps what a button does while you are pressing it, ignore the press.
+let press=null;document.addEventListener('pointerdown',e=>{const t=e.target.closest('[data-a]');press=t&&{t,a:t.dataset.a,v:t.dataset.v}},true);
+document.addEventListener('click',e=>{if(noClick){noClick=false;return}const t=e.target.closest('[data-a]'),q=press;press=null;if(!t||t.disabled)return;if(q&&(q.t!==t||q.a!==t.dataset.a||q.v!==t.dataset.v)&&e.detail)return;
+ const done=A[t.dataset.a](t.dataset.v);commit();if(!done)render()});
+addEventListener('online',()=>render());addEventListener('offline',()=>render());
 /* drag and drop for seeding: mouse drags at once, touch after a short hold */
 let drag=null,noClick=false;
 const slotAt=(x,y)=>document.elementFromPoint(x,y)?.closest('[data-slot]');
@@ -374,24 +490,36 @@ function follow(){const d=drag;d.g.style.left=d.x-d.dx+'px';d.g.style.top=d.y-d.
 function drop(){clearTimeout(drag?.tm);drag?.g?.remove();drag?.t.classList.remove('from');drag?.o?.classList.remove('over');drag=null}
 document.addEventListener('pointerdown',e=>{noClick=false;const t=e.target.closest('button[data-slot]');if(!t||e.button||drag)return;drag={t,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,id:e.pointerId};if(e.pointerType==='touch')drag.tm=setTimeout(lift,260)});
 document.addEventListener('pointermove',e=>{const d=drag;if(!d||e.pointerId!==d.id)return;d.x=e.clientX;d.y=e.clientY;if(!d.on){if(Math.hypot(d.x-d.x0,d.y-d.y0)<7)return;if(d.tm)return drop();lift()}else follow()});
-document.addEventListener('pointerup',e=>{const d=drag;if(!d||e.pointerId!==d.id)return;const o=d.on&&d.o,on=d.on;drop();if(on){noClick=true;setTimeout(()=>noClick=false,60);if(o)swapSlots(+d.t.dataset.slot,+o.dataset.slot);render()}});
-document.addEventListener('pointercancel',drop);
+document.addEventListener('pointerup',e=>{const d=drag;if(!d||e.pointerId!==d.id)return;const o=d.on&&d.o,on=d.on;drop();if(on){noClick=true;setTimeout(()=>noClick=false,60);if(o)swapSlots(+d.t.dataset.slot,+o.dataset.slot);commit();render()}});
+document.addEventListener('pointercancel',()=>{const on=drag?.on;drop();if(on)render()});
 document.addEventListener('touchmove',e=>{if(drag?.on)e.preventDefault()},{passive:false});
 document.addEventListener('contextmenu',e=>{if(drag)e.preventDefault()});
 document.addEventListener('input',e=>{const k=e.target.dataset.d;if(k)ui.draft[k]=e.target.value});
-document.addEventListener('change',e=>{const d=e.target.dataset;if(d.t){B()[d.t]=e.target.checked;render()}
- if(d.s==='me')ui.me=e.target.value;if(d.s==='host')B().host=e.target.value;if(d.s==='as')ui.draft.as=e.target.value;if(d.s)render()});
-document.addEventListener('submit',e=>{e.preventDefault();const d=ui.draft;
- if(e.target.dataset.f==='addp'){const id=addPlayer(d.name);if(!id)return toast('Type a name first.');if(!d.players.includes(id))d.players.push(id);d.name='';return render()}
+document.addEventListener('change',e=>{const d=e.target.dataset;if(e.target.id==='bf')return restoreFile(e.target.files[0]);if(d.t){B()[d.t]=e.target.checked;commit();render()}
+ if(d.s==='me')ui.me=e.target.value;if(d.s==='host')B().host=e.target.value;if(d.s==='as')ui.draft.as=e.target.value;if(d.s){commit();render()}});
+async function restoreFile(file){if(!file)return;try{
+  const o=JSON.parse(await file.text());if(o.app!=='music-bracket'||!isMap(o.brackets)||!isMap(o.players))throw 0;
+  let txt=JSON.stringify(o.brackets);
+  for(const[id,p]of Object.entries(keep(o.players))){if(S.players.some(x=>x.id===id))continue;const c=cleanP(id,p),same=S.players.find(x=>x.name.toLowerCase()===c.name.toLowerCase());if(same)txt=txt.replaceAll(`"${id}"`,`"${same.id}"`);else S.players.push(c)}
+  let n=0;for(const[id,d]of Object.entries(keep(JSON.parse(txt))))if(!S.brackets.some(b=>b.id===id)){S.brackets.push(fromDoc(id,d));n++}
+  S.brackets.sort((x,y)=>y.ts-x.ts);commit();dlg.close();render();toast(n?`Added ${n} ${n===1?'bracket':'brackets'}.`:'Everything in that file is already here.')
+ }catch(e){console.error(e);toast("That file isn't a Music Bracket backup.")}}
+document.addEventListener('submit',e=>{e.preventDefault();const d=ui.draft,kind=e.target.dataset.f;
+ if(kind==='code'){const c=$('#code').value;if(!c||ui.busy)return;ui.busy=true;ui.err='';render();
+  fb.u.signInWithEmailAndPassword(fb.auth,GROUP,c).catch(x=>{ui.err={'auth/too-many-requests':'Too many tries. Wait a few minutes, then try again.','auth/network-request-failed':'No connection. Check your internet and try again.','auth/operation-not-allowed':'Email/password sign-in is not turned on in Firebase yet.'}[x.code]||"That code isn't right."}).finally(()=>{ui.busy=false;render()});return}
+ if(kind==='me'){const id=addPlayer(d.name);if(!id)return toast('Type a name first.');d.name='';ui.me=id;enter();commit();return render()}
+ if(kind==='rename'){const n=$('#rn').value.trim();if(!n)return;if(S.players.some(p=>p.id!==ui.me&&p.name.toLowerCase()===n.toLowerCase()))return toast('Someone already uses that name.');S.players.find(p=>p.id===ui.me).name=n;commit();dlg.close();return render()}
+ if(e.target.dataset.f==='addp'){const id=addPlayer(d.name);if(!id)return toast('Type a name first.');if(!d.players.includes(id))d.players.push(id);d.name='';commit();return render()}
  const b=B(),as=isHost(b)&&b.players.includes(d.as)?d.as:ui.me,u=yt(d.url),t=d.song.trim();
  if(!t)return toast('Add the song and artist.');if(d.url.trim()&&!u)return toast('That is not a YouTube video link. Fix it, or leave it blank.');
  const n=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,''),dup=b.songs.find(s=>u&&s.url&&yt(s.url)?.id===u.id||n(s.title)&&n(s.title)===n(t));
  if(dup)return toast(`“${dup.title}” is already in this bracket. Pick another song.`);
- b.songs.push({id:uid(),p:as,title:t,url:u?.url||''});d.song=d.url='';render()});
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,ui}));
-const boot=d=>{if(d?.S?.players&&d.ui){S=d.S;Object.assign(ui,d.ui)}render()};
+ b.songs.push({id:uid(),p:as,title:t,url:u?.url||''});d.song=d.url='';commit();render()});
+const hot=LIVE?null:window.claude?.hot;hot?.snapshot?.(()=>({S,ui}));
+const boot=d=>{if(d?.S?.players&&d.ui){S=d.S;Object.assign(ui,d.ui)}commit();render()};
 hot?.ready?hot.ready(boot):boot(hot?.data);
-window.__t={draw,cost,meet,sizeFor};
+if(LIVE)connect();
+window.__t={draw,cost,meet,sizeFor,diff,DEL,toDoc,fromDoc};
 }
 </script>
 </body>
