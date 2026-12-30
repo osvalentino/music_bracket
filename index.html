@@ -219,7 +219,7 @@ function vGate(){const g=ui.gate;
 
 function preview(n){if(n<2)return'Pick at least two players.';const s=sizeFor(n),y=s-n;return`${n} songs, a ${s}-slot bracket, ${n-1} matchups, ${y?y+(y===1?' bye':' byes'):'no byes'}.${y>=n?'':y>s/4?' That is a lot of byes, so changing the song count may play better.':''}`}
 function vNew(){const d=ui.draft;return`<h1>New bracket</h1><div class="two"><div class="panel st">
-<label class="f">Theme<input id="theme" data-d="theme" maxlength="80" placeholder="Songs a robot would listen to" value="${esc(d.theme)}"></label>
+<label class="f">Theme<input id="theme" data-d="theme" maxlength="80" placeholder="This week’s theme…" value="${esc(d.theme)}"></label>
 <div class="st" style="gap:6px"><b>Songs per player</b><div class="step"><button data-a="per" data-v="-1" aria-label="Fewer songs">−</button><output>${d.per}</output><button data-a="per" data-v="1" aria-label="More songs">+</button></div></div>
 <p class="gold" aria-live="polite">${preview(d.players.length*d.per)}</p></div>
 <div class="panel st"><b>Who's playing?</b><div class="pick">${S.players.map(p=>`<button data-a="who" data-v="${p.id}" aria-pressed="${d.players.includes(p.id)}" style="--c:${esc(p.color)}">${esc(p.name)}</button>`).join('')}</div>
